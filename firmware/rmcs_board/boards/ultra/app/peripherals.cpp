@@ -22,6 +22,7 @@ void Peripherals::init() {
     spi::bmi088::accelerometer.init();
     spi::bmi088::gyroscope.init();
     spi::bmi088::temperature.init();
+    spi::icm42688::sensor.init();
     for (auto& port : rs485::ports)
         port.init();
 }
