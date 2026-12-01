@@ -5,7 +5,7 @@
 #include <span>
 
 #include <hpm_common.h>
-#include <hpm_interrupt.h>
+#include <hpm_soc.h>
 #include <hpm_soc_ip_feature.h>
 #include <hpm_uart_drv.h>
 #include <hpm_uart_regs.h>
