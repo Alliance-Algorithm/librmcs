@@ -66,6 +66,19 @@ public:
     PacketBuilder start_transmit() { return PacketBuilder{transport_.get()}; }
     bool connected() const noexcept { return session_established() && transport_->connected(); }
 
+    bool try_can_transmit(data::DataId field_id, const data::CanDataView& view) noexcept {
+        if (!connected())
+            return false;
+
+        StreamBuffer<> buffer{*transport_};
+        core::protocol::Serializer serializer{buffer};
+        if (serializer.write_can(field_id, view)
+            != core::protocol::Serializer::SerializeResult::kSuccess)
+            return false;
+
+        return buffer.try_commit();
+    }
+
     bool can_deserialized_callback(
         core::protocol::FieldId id, const data::CanDataView& data) override {
         if (!session_established())
@@ -463,6 +476,10 @@ Handler::~Handler() noexcept { delete impl_; }
 Handler::PacketBuilder Handler::start_transmit() noexcept {
     core::utility::assert_debug(impl_);
     return impl_->start_transmit();
+}
+
+bool Handler::try_can_transmit(data::DataId field_id, const data::CanDataView& view) noexcept {
+    return impl_ && impl_->try_can_transmit(field_id, view);
 }
 
 bool Handler::connected() const noexcept { return impl_ && impl_->connected(); }

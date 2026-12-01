@@ -85,12 +85,25 @@ public:
     /**
      * @brief Destructor. Automatically transmits any pending buffered data.
      *
-     * If a buffer contains written data, it will be transmitted before
-     * destruction completes. This ensures no data loss on scope exit.
+     * If a buffer contains written data, submission is attempted before destruction completes.
+     * Use try_commit() to observe the submission result for the current buffer.
      */
     ~StreamBuffer() override {
         if (buffer_)
             finalize_buffer();
+    }
+
+    // Submits only the current buffer; earlier automatic submissions are not included.
+    // The buffer is consumed on both success and failure, so destruction cannot resubmit it.
+    bool try_commit() noexcept {
+        if (!buffer_)
+            return false;
+
+        const std::size_t payload_size = current_ - buffer_->data().data();
+        core::utility::assert_debug(payload_size > 0);
+        auto buffer = std::move(buffer_);
+        current_ = end_ = nullptr;
+        return transport_.try_transmit(std::move(buffer), payload_size);
     }
 
     /**

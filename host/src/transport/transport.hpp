@@ -18,7 +18,7 @@ enum class TransmitKind : std::uint8_t { kData, kSessionControl };
  * @brief Buffer interface for transport operations.
  *
  * Buffers are acquired from Transport and must be returned to the same
- * transport instance through either transmit() or release_transmit_buffer().
+ * transport instance through transmit(), try_transmit(), or release_transmit_buffer().
  *
  * @section Ownership Rules:
  * - Buffers must only be destroyed by the transport that created them
@@ -56,7 +56,7 @@ public:
  * @section Buffer Lifecycle:
  * - Acquire buffers via acquire_transmit_buffer()
  * - Fill buffer with data using TransportBuffer::data()
- * - Either transmit the buffer via transmit() or return it via release_transmit_buffer()
+ * - Submit via transmit() or try_transmit(), or return via release_transmit_buffer()
  * - Never destroy buffers externally - let the transport manage their lifecycle
  *
  * @section Receive Semantics:
@@ -81,7 +81,7 @@ public:
      * @brief Acquires a buffer for transmission.
      *
      * The returned buffer is owned by the caller and must be passed back to
-     * this transport via either transmit() or release_transmit_buffer().
+     * this transport via transmit(), try_transmit(), or release_transmit_buffer().
      *
      * @param kind Lets the transport reserve capacity for session control.
      * @return A buffer with exactly kProtocolBufferSize bytes of writable memory, or nullptr
@@ -104,6 +104,16 @@ public:
      *   - payload_size must be <= buffer capacity
      */
     virtual void transmit(std::unique_ptr<TransportBuffer> buffer, size_t payload_size) = 0;
+
+    /**
+     * @brief Attempts to submit a buffer without throwing on transport rejection.
+     *
+     * Uses the same buffer and size preconditions as transmit(). Takes ownership on both
+     * success and failure, recycling the buffer when submission fails. Returns true only
+     * if the transport accepted the buffer; completion and remote delivery are asynchronous.
+     */
+    virtual bool
+        try_transmit(std::unique_ptr<TransportBuffer> buffer, size_t payload_size) noexcept = 0;
 
     /**
      * @brief Returns an unused buffer back to the transport.

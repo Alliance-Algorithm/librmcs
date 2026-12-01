@@ -92,17 +92,24 @@ public:
     }
 
     void transmit(std::unique_ptr<TransportBuffer> buffer, size_t size) override {
+        static_cast<void>(try_transmit(std::move(buffer), size));
+    }
+
+    bool try_transmit(std::unique_ptr<TransportBuffer> buffer, size_t size) noexcept override {
         verify_buffer(buffer.get());
         core::utility::assert_always(size != 0 && size <= buffer->data().size());
         const std::scoped_lock lock{buffer_mutex_};
         if (!connected()) {
             recycle_buffer(std::move(buffer));
-        } else if (buffer.get() == session_buffer_) {
+            return false;
+        }
+        if (buffer.get() == session_buffer_) {
             core::utility::assert_always(!pending_session_.buffer);
             pending_session_ = {.buffer = std::move(buffer), .size = size};
         } else {
             core::utility::assert_always(pending_.emplace_back(std::move(buffer), size));
         }
+        return true;
     }
 
     void release_transmit_buffer(std::unique_ptr<TransportBuffer> buffer) override {
