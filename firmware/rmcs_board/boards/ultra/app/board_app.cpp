@@ -41,7 +41,9 @@ void Can::init_pins(MCAN_Type* ptr) {
 
 } // namespace librmcs::firmware::can
 
-uint32_t librmcs::firmware::spi::Spi::init_hardware(SPI_Type* ptr) {
+namespace librmcs::firmware::spi {
+
+uint32_t Spi::init_hardware(SPI_Type* ptr) {
     core::utility::assert_always(ptr == HPM_SPI3);
     clock_add_to_group(clock_spi3, 0);
     core::utility::assert_always(
@@ -72,16 +74,7 @@ uint32_t librmcs::firmware::spi::Spi::init_hardware(SPI_Type* ptr) {
     return clock_get_frequency(clock_spi3);
 }
 
-SDK_DECLARE_EXT_ISR_M(IRQn_GPIO0_D, bmi088_dataready_isr)
-void bmi088_dataready_isr() {
-    if (librmcs::firmware::board::kBmi088GyroIntPin.check_clear_interrupt_flag())
-        librmcs::firmware::board::bmi088_gyro_dataready_irq_handler();
-    if (librmcs::firmware::board::kBmi088AccelIntPin.check_clear_interrupt_flag())
-        librmcs::firmware::board::bmi088_accel_dataready_irq_handler();
-}
-
-SDK_DECLARE_EXT_ISR_M(BOARD_SPI_BMI088(IRQn_SPI, ), spi_bmi088_isr)
-void spi_bmi088_isr() { librmcs::firmware::board::spi_bmi088_irq_handler(); }
+} // namespace librmcs::firmware::spi
 
 namespace librmcs::firmware::uart {
 
@@ -123,6 +116,17 @@ uint32_t Uart::init_hardware(UART_Type* ptr) {
 } // namespace librmcs::firmware::uart
 
 namespace librmcs::firmware::board {
+
+SDK_DECLARE_EXT_ISR_M(IRQn_GPIO0_D, bmi088_dataready_isr)
+void bmi088_dataready_isr() {
+    if (kBmi088GyroIntPin.check_clear_interrupt_flag())
+        bmi088_gyro_dataready_irq_handler();
+    if (kBmi088AccelIntPin.check_clear_interrupt_flag())
+        bmi088_accel_dataready_irq_handler();
+}
+
+SDK_DECLARE_EXT_ISR_M(BOARD_SPI_BMI088(IRQn_SPI, ), spi_bmi088_isr)
+void spi_bmi088_isr() { spi_bmi088_irq_handler(); }
 
 SDK_DECLARE_EXT_ISR_M(BOARD_UART0(IRQn_UART, ), uart0_isr)
 void uart0_isr() { uart_array[0]->irq_handler(); }

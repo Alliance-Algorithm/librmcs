@@ -164,7 +164,9 @@ void spi_isr() { spi_bmi088_irq_handler(); }
 
 } // namespace librmcs::firmware::board
 
-uint32_t librmcs::firmware::spi::Spi::init_hardware(SPI_Type* ptr) {
+namespace librmcs::firmware::spi {
+
+uint32_t Spi::init_hardware(SPI_Type* ptr) {
     if (ptr == HPM_SPI1) {
         HPM_IOC->PAD[IOC_PAD_PA27].FUNC_CTL =
             IOC_PA27_FUNC_CTL_SPI1_SCLK | IOC_PAD_FUNC_CTL_LOOP_BACK_MASK;
@@ -200,3 +202,5 @@ uint32_t librmcs::firmware::spi::Spi::init_hardware(SPI_Type* ptr) {
 
     return board::init_spi_clock(ptr);
 }
+
+} // namespace librmcs::firmware::spi
