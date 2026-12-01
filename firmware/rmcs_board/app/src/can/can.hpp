@@ -13,7 +13,6 @@
 #include <hpm_mcan_soc.h>
 #include <hpm_soc.h>
 #include <hpm_soc_feature.h>
-#include <hpm_soc_irq.h>
 
 #include "board_app.hpp"
 #include "core/include/librmcs/data/datas.hpp"
