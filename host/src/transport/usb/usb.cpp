@@ -105,20 +105,17 @@ public:
         if (size > core::protocol::kProtocolBufferSize)
             throw std::invalid_argument("Transmit size exceeds maximum transfer length");
 
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast)
-        auto& transfer = static_cast<TransferWrapper*>(buffer.get())->transfer_;
-        transfer->length = static_cast<int>(size);
-
-        int ret = libusb_submit_transfer(transfer);
+        const int ret = submit_transmit_transfer(std::move(buffer), size);
         if (ret != 0) [[unlikely]] {
             throw std::runtime_error(
                 std::format(
                     "Failed to submit transmit transfer: {} ({})", ret,
                     helper::libusb_errname(ret)));
         }
+    }
 
-        // If success: Ownership is transferred to libusb
-        std::ignore = buffer.release();
+    bool try_transmit(std::unique_ptr<TransportBuffer> buffer, size_t size) noexcept override {
+        return submit_transmit_transfer(std::move(buffer), size) == LIBUSB_SUCCESS;
     }
 
     void release_transmit_buffer(std::unique_ptr<TransportBuffer> buffer) override {
@@ -159,7 +156,7 @@ private:
             if (transfer_) {
                 logging::get_logger().error(
                     "USB TransferBuffer {} was destroyed externally - this is undefined behavior. "
-                    "Buffers must be returned via transmit() or "
+                    "Buffers must be returned via transmit(), try_transmit(), or "
                     "release_transmit_buffer(). ",
                     static_cast<void*>(this));
                 destroy();
@@ -182,6 +179,21 @@ private:
 
         libusb_transfer* transfer_;
     };
+
+    int submit_transmit_transfer(std::unique_ptr<TransportBuffer> buffer, size_t size) noexcept {
+        core::utility::assert_debug(buffer && size != 0 && size <= buffer->data().size());
+
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast)
+        auto& transfer = static_cast<TransferWrapper*>(buffer.get())->transfer_;
+        transfer->length = static_cast<int>(size);
+
+        const int ret = libusb_submit_transfer(transfer);
+        if (ret == LIBUSB_SUCCESS)
+            std::ignore = buffer.release();
+        else
+            release_transmit_buffer(std::move(buffer));
+        return ret;
+    }
 
     void usb_init(
         uint16_t vendor_id, int32_t product_id, std::string_view serial_filter,

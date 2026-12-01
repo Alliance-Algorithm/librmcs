@@ -21,7 +21,6 @@ public:
         ~PacketBuilder() noexcept;
 
         bool write_can(data::DataId field_id, const data::CanDataView& view) noexcept;
-        bool try_write_can(data::DataId field_id, const data::CanDataView& view) noexcept;
 
         bool write_uart(data::DataId field_id, const data::UartDataView& view) noexcept;
 
@@ -60,6 +59,10 @@ public:
     ~Handler() noexcept;
 
     PacketBuilder start_transmit() noexcept;
+
+    // Reports transport submission, not delivery on the CAN bus.
+    bool try_can_transmit(data::DataId field_id, const data::CanDataView& view) noexcept;
+
     bool connected() const noexcept;
 
 private:

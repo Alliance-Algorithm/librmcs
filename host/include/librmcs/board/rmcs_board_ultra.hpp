@@ -100,8 +100,9 @@ public:
 
     PacketBuilder start_transmit() noexcept { return PacketBuilder{handler_}; }
 
+    // Returns true if the host transport accepted the frame, without guaranteeing bus delivery.
     bool try_can_transmit(const Callback::Can& can, const data::CanDataView& frame) noexcept {
-        return connected() && handler_.start_transmit().try_write_can(can.data_id, frame);
+        return handler_.try_can_transmit(can.data_id, frame);
     }
 
 private:
