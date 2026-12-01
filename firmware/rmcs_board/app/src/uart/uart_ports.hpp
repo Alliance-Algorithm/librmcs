@@ -1,8 +1,6 @@
 #pragma once
 
-#include <hpm_dmamux_src.h>
-#include <hpm_soc.h>
-#include <hpm_soc_irq.h>
+#include <hpm_soc.h> // IWYU pragma: keep; BOARD_UART macros form SoC symbols via token pasting.
 #include <hpm_uart_drv.h>
 
 #include <librmcs/data/datas.hpp>

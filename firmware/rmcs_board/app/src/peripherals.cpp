@@ -11,7 +11,7 @@
 #include "firmware/rmcs_board/app/src/spi/bmi088/accel.hpp"
 #include "firmware/rmcs_board/app/src/spi/bmi088/gyro.hpp"
 #include "firmware/rmcs_board/app/src/spi/bmi088/temperature.hpp"
-#include "firmware/rmcs_board/boards/uart_ports.hpp"
+#include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
 
 namespace librmcs::firmware {
 

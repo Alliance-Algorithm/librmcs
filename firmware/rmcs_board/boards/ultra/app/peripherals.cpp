@@ -5,7 +5,7 @@
 #include <librmcs/data/datas.hpp>
 
 #include "firmware/rmcs_board/app/src/can/can.hpp"
-#include "firmware/rmcs_board/boards/uart_ports.hpp"
+#include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
 
 namespace librmcs::firmware {
 

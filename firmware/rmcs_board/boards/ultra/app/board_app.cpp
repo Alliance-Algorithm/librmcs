@@ -1,15 +1,20 @@
+#include "board_app.hpp"
+
+#include <cstdint>
+
 #include <hpm_clock_drv.h>
 #include <hpm_common.h> // IWYU pragma: keep
+#include <hpm_interrupt.h>
 #include <hpm_ioc_regs.h>
 #include <hpm_iomux.h>
 #include <hpm_mcan_regs.h>
 #include <hpm_soc.h>
-#include <hpm_soc_irq.h>
+#include <hpm_uart_regs.h>
 
 #include "core/src/utility/assert.hpp"
 #include "firmware/rmcs_board/app/src/can/can.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
-#include "firmware/rmcs_board/boards/uart_ports.hpp"
+#include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
 
 namespace librmcs::firmware::can {
 
