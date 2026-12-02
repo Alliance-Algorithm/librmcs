@@ -70,47 +70,58 @@ public:
     void update(uint32_t tick) {
         const bool uplink_full = consume_tick(uplink_full_ticks_);
         const bool downlink_full = consume_tick(downlink_full_ticks_);
-        uint8_t beeps = 0;
-        if (uplink_full && downlink_full)
-            beeps = 4;
-        else if (uplink_full)
-            beeps = 2;
-        else if (downlink_full)
-            beeps = 3;
-        if (beeps != beeps_) {
-            beeps_ = beeps;
-            pattern_start_ = tick;
-        }
-
-        if (startup_) {
-            startup_ = tick <= kStartupMs;
-            if (startup_) {
-                set_sounding(true);
-                return;
-            }
-            pattern_start_ = tick;
-        }
-
-        const uint32_t elapsed = tick - pattern_start_;
-        if (beeps_ == 0) {
-            // Keep a silent gap between the power-on chirp and the normal pattern.
-            set_sounding(
-                normal_prompt_pending_ && elapsed >= kNormalGapMs
-                && elapsed - kNormalGapMs < kNormalToneMs);
-            if (elapsed >= kNormalGapMs + kNormalToneMs)
-                normal_prompt_pending_ = false;
+        if (pattern_ == Pattern::kStartup && tick <= kStartupMs) {
+            set_sounding(true);
             return;
         }
 
-        normal_prompt_pending_ = false;
-        const uint32_t phase = elapsed % kAlarmPeriodMs;
-        constexpr uint32_t slot = kShortMs * 2;
-        set_sounding(phase / slot < beeps_ && phase % slot < kShortMs);
+        Pattern next = Pattern::kNormal;
+        if (uplink_full && downlink_full)
+            next = Pattern::kBothFull;
+        else if (uplink_full)
+            next = Pattern::kUplinkFull;
+        else if (downlink_full)
+            next = Pattern::kDownlinkFull;
+        if (next != pattern_) {
+            pattern_ = next;
+            pattern_start_ = tick;
+            pattern_finished_ = false;
+        }
+
+        set_sounding(!pattern_finished_ && pattern_sounds(tick - pattern_start_));
     }
 
     void show_assertion() { set_sounding(true); }
 
 private:
+    enum class Pattern : uint8_t { kStartup, kNormal, kUplinkFull, kDownlinkFull, kBothFull };
+
+    bool pattern_sounds(uint32_t elapsed) {
+        switch (pattern_) {
+        case Pattern::kStartup: return true;
+        case Pattern::kNormal:
+            if (elapsed < kNormalDelayMs)
+                return false;
+            elapsed -= kNormalDelayMs;
+            pattern_finished_ = elapsed >= (3 * kSlotMs) - kShortMs;
+            return !pattern_finished_ && sounds_in_group(elapsed, 3);
+        case Pattern::kUplinkFull:
+            pattern_finished_ = elapsed >= kUplinkToneMs;
+            return !pattern_finished_;
+        case Pattern::kDownlinkFull:
+        case Pattern::kBothFull: {
+            const uint32_t phase = elapsed % kAlarmPeriodMs;
+            const uint32_t count = pattern_ == Pattern::kDownlinkFull ? 4U : 5U;
+            return phase >= kShortMs && sounds_in_group(phase - kShortMs, count);
+        }
+        }
+        return false;
+    }
+
+    static bool sounds_in_group(uint32_t phase, uint32_t count) {
+        return phase / kSlotMs < count && phase % kSlotMs < kShortMs;
+    }
+
     static bool consume_tick(std::atomic<uint32_t>& ticks) {
         for (auto remaining = ticks.load(std::memory_order::relaxed); remaining != 0;) {
             if (ticks.compare_exchange_weak(remaining, remaining - 1, std::memory_order::relaxed))
@@ -139,17 +150,17 @@ private:
     static constexpr uint32_t kToneHz = 2'000;
     static constexpr uint32_t kStartupMs = 120;
     static constexpr uint32_t kShortMs = 80;
-    static constexpr uint32_t kNormalToneMs = 2'000;
-    static constexpr uint32_t kNormalGapMs = 1'000;
+    static constexpr uint32_t kSlotMs = 2 * kShortMs;
+    static constexpr uint32_t kNormalDelayMs = 1'000;
+    static constexpr uint32_t kUplinkToneMs = 1'000;
     static constexpr uint32_t kAlarmPeriodMs = 1'000;
     static constexpr uint32_t kOverflowMs = 5'000;
 
     std::atomic<uint32_t> uplink_full_ticks_{0};
     std::atomic<uint32_t> downlink_full_ticks_{0};
     uint32_t pattern_start_ = 0;
-    uint8_t beeps_ = 0;
-    bool startup_ = true;
-    bool normal_prompt_pending_ = true;
+    Pattern pattern_ = Pattern::kStartup;
+    bool pattern_finished_ = false;
     bool sounding_ = false;
 };
 
