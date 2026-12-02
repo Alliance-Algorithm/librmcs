@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #include <hpm_clock_drv.h>
-#include <hpm_common.h> // IWYU pragma: keep (used for the bootloader signature)
+#include <hpm_common.h> // IWYU pragma: keep
 #include <hpm_gpio_drv.h>
 #include <hpm_gpio_regs.h>
 #include <hpm_gpiom_drv.h>
@@ -11,9 +11,9 @@
 #include <hpm_gpiom_soc_drv.h>
 #include <hpm_ioc_regs.h>
 #include <hpm_iomux.h>
-#include <hpm_l1c_drv.h> // IWYU pragma: keep (used in the app build)
+#include <hpm_l1c_drv.h> // IWYU pragma: keep
 #include <hpm_pllctlv2_drv.h>
-#include <hpm_pmp_drv.h> // IWYU pragma: keep (used in the app build)
+#include <hpm_pmp_drv.h> // IWYU pragma: keep
 #include <hpm_soc.h>
 #include <hpm_soc_feature.h>
 #include <hpm_sysctl_drv.h>

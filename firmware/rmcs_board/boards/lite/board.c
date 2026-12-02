@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #include <hpm_clock_drv.h>
-#include <hpm_common.h> // IWYU pragma: keep (used for the bootloader signature)
+#include <hpm_common.h> // IWYU pragma: keep
 #include <hpm_gpio_drv.h>
 #include <hpm_gpio_regs.h>
 #include <hpm_gpiom_drv.h>

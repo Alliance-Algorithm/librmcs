@@ -4,8 +4,8 @@
 #include <stdint.h>
 
 #include <hpm_common.h>
-#include <hpm_soc.h>      // IWYU pragma: keep (used by board macros)
-#include <hpm_usb_regs.h> // IWYU pragma: keep (used by board macros)
+#include <hpm_soc.h>      // IWYU pragma: keep
+#include <hpm_usb_regs.h> // IWYU pragma: keep
 
 #define BOARD_NAME                     "RMCS_Slave_Lite"
 #define BOARD_UF2_SIGNATURE            (0x0A4D5048UL)
