@@ -14,7 +14,10 @@
 #include <hpm_spi_regs.h>
 #include <hpm_uart_regs.h>
 
+#include "firmware/rmcs_board/app/src/app.hpp"
 #include "firmware/rmcs_board/app/src/can/can.hpp"
+#include "firmware/rmcs_board/app/src/gpio/gpio.hpp"
+#include "firmware/rmcs_board/app/src/led/ws2812.hpp"
 #include "firmware/rmcs_board/app/src/spi/spi.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
@@ -39,10 +42,9 @@ void Can::init_pins(MCAN_Type* ptr) {
 
 } // namespace librmcs::firmware::can
 
-namespace librmcs::firmware::board {
-namespace {
+namespace librmcs::firmware::uart {
 
-inline uint32_t init_uart_clock(UART_Type* ptr) {
+uint32_t Uart::init_clock(UART_Type* ptr) {
     if (ptr == HPM_UART0) {
         clock_add_to_group(clock_uart0, 0);
         return clock_get_frequency(clock_uart0);
@@ -57,20 +59,6 @@ inline uint32_t init_uart_clock(UART_Type* ptr) {
     }
     return 0;
 }
-
-inline uint32_t init_spi_clock(SPI_Type* ptr) {
-    if (ptr == HPM_SPI1) {
-        clock_add_to_group(clock_spi1, 0);
-        return clock_get_frequency(clock_spi1);
-    }
-    return 0;
-}
-
-} // namespace
-
-} // namespace librmcs::firmware::board
-
-namespace librmcs::firmware::uart {
 
 uint32_t Uart::init_hardware(UART_Type* ptr) {
     constexpr uint32_t tx_pad = IOC_PAD_PAD_CTL_PE_SET(1) | // Pull enable
@@ -98,25 +86,35 @@ uint32_t Uart::init_hardware(UART_Type* ptr) {
         HPM_IOC->PAD[IOC_PAD_PA30].FUNC_CTL = IOC_PA30_FUNC_CTL_UART7_RXD;
         HPM_IOC->PAD[IOC_PAD_PA30].PAD_CTL = rx_pad;
     }
-    return board::init_uart_clock(ptr);
+    return init_clock(ptr);
 }
 
 } // namespace librmcs::firmware::uart
 
-namespace librmcs::firmware::board {
+namespace librmcs::firmware::led {
 
-void init_ws2812_pin() {
-    kWs2812Pin.configure_controller();
-    kWs2812Pin.configure_as_pwm();
-    kWs2812Pin.configure_pad_control(0);
+void Ws2812::init_pin() {
+    board::kWs2812Pin.configure_controller();
+    board::kWs2812Pin.configure_as_pwm();
+    board::kWs2812Pin.configure_pad_control(0);
 }
 
-void init_gpio_pins() {
-    kGpioHardwareDescriptors[0].configure_pioc_function();
-    kGpioHardwareDescriptors[1].configure_pioc_function();
+} // namespace librmcs::firmware::led
+
+namespace librmcs::firmware::gpio {
+
+void Gpio::init_pins() {
+    board::kGpioHardwareDescriptors[0].configure_pioc_function();
+    board::kGpioHardwareDescriptors[1].configure_pioc_function();
 }
 
-void init_user_button_and_switch_pins() {
+} // namespace librmcs::firmware::gpio
+
+namespace librmcs::firmware {
+
+void App::init_user_button_and_switch_pins() {
+    using board::kUserButtonPin;
+    using board::kUserHsFsSwitchPin;
     kUserButtonPin.configure_controller();
     kUserButtonPin.configure_ioc_function();
     kUserButtonPin.configure_pad_control(
@@ -135,6 +133,10 @@ void init_user_button_and_switch_pins() {
     );
     kUserHsFsSwitchPin.configure_as_input();
 }
+
+} // namespace librmcs::firmware
+
+namespace librmcs::firmware::board {
 
 SDK_DECLARE_EXT_ISR_M(IRQn_GPIO0_B, gpio_bmi088_int_isr)
 void gpio_bmi088_int_isr() {
@@ -165,6 +167,14 @@ void spi_isr() { spi_bmi088_irq_handler(); }
 } // namespace librmcs::firmware::board
 
 namespace librmcs::firmware::spi {
+
+uint32_t Spi::init_clock(SPI_Type* ptr) {
+    if (ptr == HPM_SPI1) {
+        clock_add_to_group(clock_spi1, 0);
+        return clock_get_frequency(clock_spi1);
+    }
+    return 0;
+}
 
 uint32_t Spi::init_hardware(SPI_Type* ptr) {
     if (ptr == HPM_SPI1) {
@@ -200,7 +210,7 @@ uint32_t Spi::init_hardware(SPI_Type* ptr) {
         board::kBmi088AccelChipSelectPin.configure_as_output();
     }
 
-    return board::init_spi_clock(ptr);
+    return init_clock(ptr);
 }
 
 } // namespace librmcs::firmware::spi

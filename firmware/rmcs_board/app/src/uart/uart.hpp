@@ -106,6 +106,7 @@ private:
     }
 
     static uint32_t init_hardware(UART_Type* ptr);
+    static uint32_t init_clock(UART_Type* ptr);
 
     void handle_uplink(
         std::span<const std::byte> payload, std::span<const std::byte> payload2, bool is_idle) {

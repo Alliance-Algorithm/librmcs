@@ -38,7 +38,7 @@ public:
     static_assert(board::kWs2812Pin.pwm_base() == HPM_PWM1_BASE);
 
     explicit Ws2812() {
-        board::init_ws2812_pin();
+        init_pin();
 
         clock_add_to_group(clock_mot0, 0);
         const uint32_t pwm_clock_hz = clock_get_frequency(clock_mot0);
@@ -119,6 +119,8 @@ public:
     }
 
 private:
+    static void init_pin();
+
     void init_dma() {
         dma_mgr_chn_conf_t config;
         dma_mgr_get_default_chn_config(&config);

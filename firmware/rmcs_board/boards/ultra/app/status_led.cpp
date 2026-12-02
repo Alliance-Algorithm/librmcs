@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 
-#include <board.h>
 #include <hpm_clock_drv.h>
 #include <hpm_common.h>
 #include <hpm_dma_mgr.h>
@@ -195,11 +194,8 @@ void StatusLed::set_color(uint8_t red, uint8_t green, uint8_t blue) {
 }
 
 void StatusLed::show_assertion() {
-    if (auto* driver = ws2812.try_get()) {
-        for (int i = 0; i < 10; ++i)
-            board_delay_ms(10);
+    if (auto* driver = ws2812.try_get())
         driver->set_value(255, 0, 0);
-    }
 }
 
 } // namespace librmcs::firmware::led

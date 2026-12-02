@@ -12,6 +12,9 @@ public:
     App();
 
     [[noreturn]] void run();
+
+private:
+    static void init_user_button_and_switch_pins();
 };
 
 inline constinit App::Lazy app;

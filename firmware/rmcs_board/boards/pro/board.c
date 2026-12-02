@@ -3,7 +3,7 @@
 #include <stdint.h>
 
 #include <hpm_clock_drv.h>
-#include <hpm_common.h>
+#include <hpm_common.h> // IWYU pragma: keep (used for the bootloader signature)
 #include <hpm_gpio_drv.h>
 #include <hpm_gpio_regs.h>
 #include <hpm_gpiom_drv.h>
@@ -18,7 +18,6 @@
 #include <hpm_soc_feature.h>
 #include <hpm_sysctl_drv.h>
 #include <hpm_usb_drv.h>
-#include <hpm_usb_regs.h>
 
 #if defined(FLASH_XIP) && FLASH_XIP
 __attribute__((section(".nor_cfg_option"), used))

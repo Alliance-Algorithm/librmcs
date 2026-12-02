@@ -18,11 +18,23 @@
 #include <hpm_uart_regs.h>
 
 #include "core/src/utility/assert.hpp"
+#include "firmware/rmcs_board/app/src/app.hpp"
 #include "firmware/rmcs_board/app/src/can/can.hpp"
 #include "firmware/rmcs_board/app/src/spi/spi.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
 #include "rs485.hpp"
+
+namespace librmcs::firmware {
+
+void App::init_user_button_and_switch_pins() {
+    board::kModeSwitchPin.configure_controller();
+    board::kModeSwitchPin.configure_as_input();
+    board::kModeSwitchPin.configure_ioc_function();
+    board::kModeSwitchPin.configure_pad_control(IOC_PAD_PAD_CTL_HYS_SET(1));
+}
+
+} // namespace librmcs::firmware
 
 namespace librmcs::firmware::can {
 

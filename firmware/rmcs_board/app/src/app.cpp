@@ -39,16 +39,16 @@ App::App() {
     timer::timer.init();
 
 #if defined(LIBRMCS_ENABLE_ETHERCAT)
-    board::init_user_button_and_switch_pins();
+    init_user_button_and_switch_pins();
     const bool ethercat_selected = board::kModeSwitchPin.is_active();
     if (ethercat_selected)
-        ecat::slave.init().start();
+        ecat::slave.init();
     else
         usb::vendor.init();
     usb::Device::init(TUSB_SPEED_HIGH, !ethercat_selected);
 #else
     usb::vendor.init();
-    board::init_user_button_and_switch_pins();
+    init_user_button_and_switch_pins();
     const auto usb_speed =
         board::kUserHsFsSwitchPin.is_active() ? TUSB_SPEED_HIGH : TUSB_SPEED_FULL;
     usb::Device::init(usb_speed);

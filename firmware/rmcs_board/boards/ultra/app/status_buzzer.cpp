@@ -108,15 +108,7 @@ public:
         set_sounding(phase / slot < beeps_ && phase % slot < kShortMs);
     }
 
-    [[noreturn]] void show_assertion() {
-        // Interrupts are disabled. Let the watchdog reset the board while the alarm plays.
-        for (;;) {
-            set_sounding(true);
-            clock_cpu_delay_us(kAssertionPulseUs);
-            set_sounding(false);
-            clock_cpu_delay_us(kAssertionPulseUs);
-        }
-    }
+    void show_assertion() { set_sounding(true); }
 
 private:
     static bool consume_tick(std::atomic<uint32_t>& ticks) {
@@ -151,7 +143,6 @@ private:
     static constexpr uint32_t kNormalGapMs = 1'000;
     static constexpr uint32_t kAlarmPeriodMs = 1'000;
     static constexpr uint32_t kOverflowMs = 5'000;
-    static constexpr uint32_t kAssertionPulseUs = 40'000;
 
     std::atomic<uint32_t> uplink_full_ticks_{0};
     std::atomic<uint32_t> downlink_full_ticks_{0};

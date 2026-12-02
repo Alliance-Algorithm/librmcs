@@ -17,18 +17,43 @@ extern "C" {
 
 namespace librmcs::firmware::ecat {
 
-bool Esc::start() {
-    if (!board::EthercatPhy::start_clock())
-        return false;
-
+bool Esc::poll_startup() {
+    using board::EthercatPhy;
+    using timer::Timer;
     constexpr uint32_t eeprom_timeout_quarter_us = 20'000 * 4;
-    const auto start = timer::Timer::timestamp_quarter_us();
-    do {
+    constexpr uint32_t reference_clock_wait_quarter_us = 1'000 * 4;
+    constexpr uint32_t phy_reset_wait_quarter_us = 15'000 * 4;
+    const auto elapsed = Timer::timestamp_quarter_us() - phase_start_;
+    switch (startup_) {
+    case Startup::kClock:
+        startup_ = EthercatPhy::start_clock() ? Startup::kEeprom : Startup::kFailed;
+        phase_start_ = Timer::timestamp_quarter_us();
+        break;
+    case Startup::kEeprom:
         service_eeprom();
-        if ((HPM_ESC->ESC_DL_STAT & ESC_ESC_DL_STAT_EPLC_MASK) != 0)
-            return board::EthercatPhy::start_links();
-    } while (timer::Timer::timestamp_quarter_us() - start < eeprom_timeout_quarter_us);
-    return false;
+        if ((HPM_ESC->ESC_DL_STAT & ESC_ESC_DL_STAT_EPLC_MASK) != 0) {
+            EthercatPhy::disconnect_links();
+            startup_ = Startup::kReferenceClock;
+            phase_start_ = Timer::timestamp_quarter_us();
+        } else if (elapsed >= eeprom_timeout_quarter_us) {
+            startup_ = Startup::kFailed;
+        }
+        break;
+    case Startup::kReferenceClock:
+        if (elapsed >= reference_clock_wait_quarter_us) {
+            EthercatPhy::release_reset();
+            startup_ = Startup::kPhyReset;
+            phase_start_ = Timer::timestamp_quarter_us();
+        }
+        break;
+    case Startup::kPhyReset:
+        if (elapsed >= phy_reset_wait_quarter_us)
+            startup_ = EthercatPhy::configure_links() ? Startup::kReady : Startup::kFailed;
+        break;
+    case Startup::kReady:
+    case Startup::kFailed: break;
+    }
+    return startup_ == Startup::kReady;
 }
 
 void Esc::service_eeprom() {

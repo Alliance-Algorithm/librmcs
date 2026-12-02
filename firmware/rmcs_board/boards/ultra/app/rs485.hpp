@@ -1,9 +1,9 @@
 #pragma once
 
-#include <hpm_common.h>
-#include <hpm_dmamux_src.h>
-#include <hpm_soc.h>
-#include <hpm_soc_irq.h>
+#include <hpm_dmamux_src.h> // IWYU pragma: keep (used by BOARD_RS485 macros)
+#include <hpm_soc.h>        // IWYU pragma: keep (used by BOARD_RS485 macros)
+#include <hpm_soc_irq.h>    // IWYU pragma: keep (used by BOARD_RS485 macros)
+#include <hpm_uart_drv.h>
 
 #include <librmcs/data/datas.hpp>
 

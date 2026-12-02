@@ -17,6 +17,7 @@ rmcs_board:
   cmake: firmware/rmcs_board/CMakeLists.txt
   build_dirs:
     - build
+    - build-lite
     - build-ecat
   folders:
     - core/src
@@ -25,6 +26,7 @@ rmcs_board:
     - firmware/rmcs_board/app/include
     - firmware/rmcs_board/bootloader/src
     - firmware/rmcs_board/bootloader/include
+    - firmware/rmcs_board/boards
     - firmware/rmcs_board/common
 
 c_board:

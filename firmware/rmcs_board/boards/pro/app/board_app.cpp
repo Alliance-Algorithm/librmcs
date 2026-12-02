@@ -14,7 +14,10 @@
 #include <hpm_spi_regs.h>
 #include <hpm_uart_regs.h>
 
+#include "firmware/rmcs_board/app/src/app.hpp"
 #include "firmware/rmcs_board/app/src/can/can.hpp"
+#include "firmware/rmcs_board/app/src/gpio/gpio.hpp"
+#include "firmware/rmcs_board/app/src/led/ws2812.hpp"
 #include "firmware/rmcs_board/app/src/spi/spi.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
@@ -39,10 +42,9 @@ void Can::init_pins(MCAN_Type* ptr) {
 
 } // namespace librmcs::firmware::can
 
-namespace librmcs::firmware::board {
-namespace {
+namespace librmcs::firmware::uart {
 
-inline uint32_t init_uart_clock(UART_Type* ptr) {
+uint32_t Uart::init_clock(UART_Type* ptr) {
     if (ptr == HPM_UART0) {
         clock_add_to_group(clock_uart0, 0);
         return clock_get_frequency(clock_uart0);
@@ -65,28 +67,6 @@ inline uint32_t init_uart_clock(UART_Type* ptr) {
     }
     return 0;
 }
-
-inline uint32_t init_spi_clock(SPI_Type* ptr) {
-    if (ptr == HPM_SPI1) {
-        clock_add_to_group(clock_spi1, 0);
-        return clock_get_frequency(clock_spi1);
-    }
-    if (ptr == HPM_SPI2) {
-        clock_add_to_group(clock_spi2, 0);
-        return clock_get_frequency(clock_spi2);
-    }
-    if (ptr == HPM_SPI3) {
-        clock_add_to_group(clock_spi3, 0);
-        return clock_get_frequency(clock_spi3);
-    }
-    return 0;
-}
-
-} // namespace
-
-} // namespace librmcs::firmware::board
-
-namespace librmcs::firmware::uart {
 
 uint32_t Uart::init_hardware(UART_Type* ptr) {
     constexpr uint32_t tx_pad = IOC_PAD_PAD_CTL_PE_SET(1) | // Pull enable
@@ -132,14 +112,16 @@ uint32_t Uart::init_hardware(UART_Type* ptr) {
         HPM_IOC->PAD[IOC_PAD_PA22].PAD_CTL = rx_pad;
     }
 
-    return board::init_uart_clock(ptr);
+    return init_clock(ptr);
 }
 
 } // namespace librmcs::firmware::uart
 
-namespace librmcs::firmware::board {
+namespace librmcs::firmware {
 
-void init_user_button_and_switch_pins() {
+void App::init_user_button_and_switch_pins() {
+    using board::kUserButtonPin;
+    using board::kUserHsFsSwitchPin;
     kUserButtonPin.configure_controller();
     kUserButtonPin.configure_pioc_function();
     kUserButtonPin.configure_ioc_function();
@@ -161,17 +143,25 @@ void init_user_button_and_switch_pins() {
     kUserHsFsSwitchPin.configure_as_input();
 }
 
-void init_ws2812_pin() {
-    // WS2812 is not populated until next hardware revision.
-    // Configure as input to prevent driving the line.
-    kWs2812Pin.configure_controller();
-    kWs2812Pin.configure_as_gpio();
-    kWs2812Pin.configure_as_input();
+} // namespace librmcs::firmware
+
+namespace librmcs::firmware::led {
+
+void Ws2812::init_pin() {
+    board::kWs2812Pin.configure_controller();
+    board::kWs2812Pin.configure_as_gpio();
+    board::kWs2812Pin.configure_as_input();
 }
 
-void init_gpio_pins() {
-    // Intentionally empty: No PIOC pins need to be configured.
-}
+} // namespace librmcs::firmware::led
+
+namespace librmcs::firmware::gpio {
+
+void Gpio::init_pins() {}
+
+} // namespace librmcs::firmware::gpio
+
+namespace librmcs::firmware::board {
 
 SDK_DECLARE_EXT_ISR_M(IRQn_GPIO0_A, gpio_a_isr)
 void gpio_a_isr() { gpio_irq_handler(GPIO_DI_GPIOA); }
@@ -213,6 +203,22 @@ void spi_isr() { spi_bmi088_irq_handler(); }
 } // namespace librmcs::firmware::board
 
 namespace librmcs::firmware::spi {
+
+uint32_t Spi::init_clock(SPI_Type* ptr) {
+    if (ptr == HPM_SPI1) {
+        clock_add_to_group(clock_spi1, 0);
+        return clock_get_frequency(clock_spi1);
+    }
+    if (ptr == HPM_SPI2) {
+        clock_add_to_group(clock_spi2, 0);
+        return clock_get_frequency(clock_spi2);
+    }
+    if (ptr == HPM_SPI3) {
+        clock_add_to_group(clock_spi3, 0);
+        return clock_get_frequency(clock_spi3);
+    }
+    return 0;
+}
 
 uint32_t Spi::init_hardware(SPI_Type* ptr) {
     if (ptr == HPM_SPI1) { // SPI1: W25Q128
@@ -267,7 +273,7 @@ uint32_t Spi::init_hardware(SPI_Type* ptr) {
         HPM_IOC->PAD[IOC_PAD_PA09].FUNC_CTL = IOC_PA09_FUNC_CTL_SPI3_CS_1;
     }
 
-    return board::init_spi_clock(ptr);
+    return init_clock(ptr);
 }
 
 } // namespace librmcs::firmware::spi

@@ -6,6 +6,7 @@
 extern "C" {
 #include <ecat_slv.h>
 #include <esc.h>
+#include <esc_coe.h>
 }
 
 #include "core/src/protocol/ethercat/process_data.hpp"
@@ -23,20 +24,28 @@ extern uint8_t rxpdo[ProcessData::kSize];
 extern uint8_t txpdo[ProcessData::kSize];
 }
 
-void Slave::start() {
-    if (!Esc::start())
-        return; // USB DFU remains available on boards without a usable PHY.
+bool Slave::try_start() {
+    if (!esc_.poll_startup())
+        return false;
 
     esc_cfg_t config{};
     config.esc_hw_eep_handler = Esc::service_eeprom;
     config.safeoutput_override = [] { slave->reset_session(); };
-    ecat_slv_init(&config);
-    ready_ = true;
+    ESC_config(&config);
+    ESC_ALstatus(ESCinit);
+    ESC_ALerror(ALERR_NONE);
+    ESC_stopmbx();
+    ESC_stopinput();
+    ESC_stopoutput();
+    COE_initDefaultValues();
+    return true;
 }
 
 void Slave::poll() {
-    if (!ready_)
+    if (!ready_) {
+        ready_ = try_start();
         return;
+    }
 
     const auto previous_state = ESCvar.ALstatus;
     ecat_slv_poll();
