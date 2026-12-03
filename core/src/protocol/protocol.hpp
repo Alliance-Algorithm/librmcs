@@ -135,7 +135,6 @@ struct ImuHeader : utility::Bitfield<1> {
         kGyroscope = 1,
         kTemperature = 2,
         kIcm42688 = 3,
-        kIcm42688Hxy = 4,
     };
     using PayloadType = utility::BitfieldMember<4, 4, PayloadEnum>;
 };

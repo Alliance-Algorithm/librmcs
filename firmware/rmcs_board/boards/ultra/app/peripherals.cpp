@@ -8,6 +8,7 @@
 #include "firmware/rmcs_board/app/src/spi/bmi088/accel.hpp"
 #include "firmware/rmcs_board/app/src/spi/bmi088/gyro.hpp"
 #include "firmware/rmcs_board/app/src/spi/bmi088/temperature.hpp"
+#include "firmware/rmcs_board/app/src/spi/icm42688/icm42688.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
 #include "rs485.hpp"
 
@@ -28,6 +29,7 @@ void Peripherals::init() {
 }
 
 void Peripherals::poll() {
+    spi::icm42688::sensor->poll();
     for (auto& port : board::uart_array)
         port->try_transmit();
     for (auto& port : rs485::ports)

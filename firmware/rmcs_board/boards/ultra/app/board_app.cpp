@@ -47,6 +47,22 @@ void Can::init_pins(MCAN_Type* ptr) {
 
 namespace librmcs::firmware::spi {
 
+uint32_t icm42688::Icm42688::init_hardware(SPI_Type* spi) {
+    core::utility::assert_always(spi == HPM_SPI2);
+    constexpr uint32_t drive = IOC_PAD_PAD_CTL_SR_MASK | IOC_PAD_PAD_CTL_SPD_SET(3);
+    HPM_IOC->PAD[IOC_PAD_PC26].PAD_CTL = drive;
+    HPM_IOC->PAD[IOC_PAD_PC28].PAD_CTL = drive;
+    HPM_IOC->PAD[IOC_PAD_PC29].PAD_CTL = drive;
+    HPM_IOC->PAD[IOC_PAD_PC26].FUNC_CTL =
+        IOC_PC26_FUNC_CTL_SPI2_SCLK | IOC_PAD_FUNC_CTL_LOOP_BACK_MASK;
+    HPM_IOC->PAD[IOC_PAD_PC28].FUNC_CTL = IOC_PC28_FUNC_CTL_SPI2_MISO;
+    HPM_IOC->PAD[IOC_PAD_PC29].FUNC_CTL = IOC_PC29_FUNC_CTL_SPI2_MOSI;
+    clock_add_to_group(clock_spi2, 0);
+    core::utility::assert_always(
+        clock_set_source_divider(clock_spi2, clk_src_osc24m, 1) == status_success);
+    return clock_get_frequency(clock_spi2);
+}
+
 uint32_t Spi::init_hardware(SPI_Type* ptr) {
     core::utility::assert_always(ptr == HPM_SPI3);
     clock_add_to_group(clock_spi3, 0);
@@ -149,8 +165,10 @@ uint32_t Uart::init_hardware(UART_Type* ptr) {
 
 namespace librmcs::firmware::board {
 
-SDK_DECLARE_EXT_ISR_M(IRQn_GPIO0_D, bmi088_dataready_isr)
-void bmi088_dataready_isr() {
+SDK_DECLARE_EXT_ISR_M(IRQn_GPIO0_D, imu_dataready_isr)
+void imu_dataready_isr() {
+    if (auto* icm = spi::icm42688::sensor.try_get())
+        icm->irq_handler();
     if (kBmi088GyroIntPin.check_clear_interrupt_flag())
         bmi088_gyro_dataready_irq_handler();
     if (kBmi088AccelIntPin.check_clear_interrupt_flag())

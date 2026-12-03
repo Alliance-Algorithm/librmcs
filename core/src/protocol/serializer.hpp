@@ -348,10 +348,6 @@ public:
     }
 
     SerializeResult write_imu_icm42688(const data::ImuIcm42688DataView& view) noexcept {
-        LIBRMCS_VERIFY_LIKELY(
-            view.variant == data::Icm42688Variant::kTdk
-                || view.variant == data::Icm42688Variant::kHxy,
-            SerializeResult::kInvalidArgument);
         const std::size_t required = required_imu_size(FieldId::kImu, ImuPayload::kIcm42688);
         LIBRMCS_VERIFY_LIKELY(required, SerializeResult::kInvalidArgument);
 
@@ -364,9 +360,7 @@ public:
 
         auto header = ImuHeader::Ref(cursor);
         cursor += sizeof(ImuHeader);
-        header.set<ImuHeader::PayloadType>(
-            view.variant == data::Icm42688Variant::kHxy ? ImuHeader::PayloadEnum::kIcm42688Hxy
-                                                        : ImuHeader::PayloadEnum::kIcm42688);
+        header.set<ImuHeader::PayloadType>(ImuHeader::PayloadEnum::kIcm42688);
 
         auto payload = ImuIcm42688Payload::Ref(cursor);
         cursor += sizeof(ImuIcm42688Payload);

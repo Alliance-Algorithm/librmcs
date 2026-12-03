@@ -312,8 +312,7 @@ coroutine::LifoTask<bool> Deserializer::process_imu_field(FieldId) {
         callback_.temperature_deserialized_callback(data_view);
         break;
     }
-    case ImuHeader::PayloadEnum::kIcm42688:
-    case ImuHeader::PayloadEnum::kIcm42688Hxy: {
+    case ImuHeader::PayloadEnum::kIcm42688: {
         const auto* payload_bytes = co_await peek_bytes(sizeof(ImuIcm42688Payload));
         if (!payload_bytes) [[unlikely]]
             co_return false;
@@ -334,9 +333,6 @@ coroutine::LifoTask<bool> Deserializer::process_imu_field(FieldId) {
             .angular_velocity = angular_velocity,
             .raw_temperature = payload.get<Frame::Temperature>(),
             .timestamp_quarter_us = payload.get<Frame::TimestampQuarterUs>(),
-            .variant = payload_type == ImuHeader::PayloadEnum::kIcm42688Hxy
-                         ? data::Icm42688Variant::kHxy
-                         : data::Icm42688Variant::kTdk,
         };
         consume_peeked();
         callback_.icm42688_deserialized_callback(data_view);

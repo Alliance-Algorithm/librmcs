@@ -45,17 +45,13 @@ Icm42688::Icm42688(uintptr_t spi_base, const GpioPin& chip_select, const GpioPin
         return;
 
     data_ready_.clear_interrupt_flag();
-    data_ready_.enable_interrupt();
     ready_ = true;
+    data_ready_.enable_interrupt();
 }
 
 void Icm42688::poll() {
     if (!ready_)
         return;
-    if (hxy_) {
-        poll_hxy();
-        return;
-    }
     const auto timestamp = take_data_ready();
     if (!timestamp)
         return;
@@ -113,14 +109,9 @@ void Icm42688::init_spi() {
 }
 
 bool Icm42688::init_sensor() {
-    // HXY uses a different register map despite the similar part name.
-    if (read_register(Register::kHxyWhoAmI) == kHxyWhoAmI) {
-        hxy_ = true;
-        return init_hxy();
-    }
     constexpr uint8_t soft_reset = 0x01;
     // USB DFU and watchdog resets reset the MCU but can leave the IMU powered.
-    if (!write_register(Register::kBankSelect, 0x00) || read_register(Register::kWhoAmI) != kWhoAmI
+    if (read_register(Register::kWhoAmI) != kWhoAmI || !write_register(Register::kBankSelect, 0x00)
         || !write_register(Register::kDeviceConfig, soft_reset))
         return false;
 
@@ -143,56 +134,6 @@ bool Icm42688::init_sensor() {
 
     clock_cpu_delay_us(45'000);
     return read_register(Register::kPowerManagement) == accel_gyro_low_noise;
-}
-
-bool Icm42688::init_hxy() {
-    // HXY requires power enable first, then a 10 ms wait before other configuration.
-    if (!write_register(Register::kHxyPowerControl, kHxyPowerEnable))
-        return false;
-    clock_cpu_delay_us(10'000);
-    // BDU with auto-increment; 400 Hz accel/gyro, +/-16 g and +/-2000 deg/s.
-    // INT1 selects active-high, push-pull gyro data-ready.
-    if (!configure_hxy(Register::kHxyCommunicationConfig, 0x50)
-        || !configure_hxy(Register::kHxyAccelConfig, 0xAA)
-        || !configure_hxy(Register::kHxyAccelRange, 0x03)
-        || !configure_hxy(Register::kHxyGyroConfig, 0xAA)
-        || !configure_hxy(Register::kHxyGyroRange, 0x00)
-        || !configure_hxy(Register::kHxyIntConfig1, 0x03))
-        return false;
-    clock_cpu_delay_us(50'000);
-    return read_register(Register::kHxyPowerControl) == kHxyPowerEnable;
-}
-
-void Icm42688::poll_hxy() {
-    // Poll the ready flags independently of INT1 to validate the sensor and its interrupt path.
-    const auto now = timer::Timer::timestamp_quarter_us();
-    if (now - last_hxy_poll_ < kHxyPollPeriodQuarterUs)
-        return;
-    last_hxy_poll_ = now;
-    const auto timestamp = take_data_ready();
-    // DATA_STAT, accel, gyro, sensor time, FIFO metadata and temperature in one burst.
-    std::array<uint8_t, 26> tx{};
-    std::array<uint8_t, tx.size()> rx{};
-    tx[0] = static_cast<uint8_t>(Register::kHxyDataStatus) | kReadBit;
-    if (!transfer(tx, rx))
-        return;
-    constexpr uint8_t error_mask = 0x30;
-    constexpr uint8_t accel_gyro_ready = 0x03;
-    // Independent ready flags need not assert simultaneously; a status read consumes them.
-    hxy_ready_flags_ |= rx[1] & accel_gyro_ready;
-    if ((rx[1] & error_mask) != 0 || hxy_ready_flags_ != accel_gyro_ready)
-        return;
-    hxy_ready_flags_ = 0;
-    const data::ImuIcm42688DataView sample{
-        .acceleration = {read_be16(rx, 2), read_be16(rx,  4), read_be16(rx,  6)},
-        .angular_velocity = {read_be16(rx, 8), read_be16(rx, 10), read_be16(rx, 12)},
-        .raw_temperature = read_be16(rx, 24),
-        .timestamp_quarter_us = timestamp.value_or(now),
-        .variant = data::Icm42688Variant::kHxy,
-    };
-    const auto result = Peripherals::uplink_serializer().write_imu_icm42688(sample);
-    core::utility::assert_debug(
-        result != core::protocol::Serializer::SerializeResult::kInvalidArgument);
 }
 
 bool Icm42688::transfer(std::span<uint8_t> tx, std::span<uint8_t> rx) {
@@ -222,13 +163,6 @@ std::optional<uint8_t> Icm42688::read_register(Register address) {
 
 bool Icm42688::write_and_confirm(Register address, uint8_t value) {
     return write_register(address, value) && read_register(address) == value;
-}
-
-bool Icm42688::configure_hxy(Register address, uint8_t value) {
-    if (!write_register(address, value))
-        return false;
-    clock_cpu_delay_us(1'000);
-    return read_register(address) == value;
 }
 
 std::optional<uint32_t> Icm42688::take_data_ready() {
