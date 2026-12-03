@@ -1,6 +1,7 @@
 #include "ethercat_phy.hpp"
 
 #include <cstdint>
+#include <initializer_list>
 
 #include <hpm_clock_drv.h>
 #include <hpm_common.h>
@@ -11,6 +12,8 @@
 #include <hpm_ioc_regs.h>
 #include <hpm_iomux.h>
 #include <hpm_soc.h>
+#include <hpm_sysctl_drv.h>
+#include <hpm_sysctl_regs.h>
 
 #include "firmware/rmcs_board/app/src/gpio/gpio_pin.hpp"
 #include "firmware/rmcs_board/app/src/timer/timer.hpp"
@@ -23,21 +26,81 @@ constexpr auto kPhyReset = make_gpio_pin<gpiom_soc_gpio0, 'E', 0, false>();
 constexpr uint8_t kEcat0Address = 0;
 constexpr uint8_t kEcat1Address = 1;
 constexpr uint8_t kPhyPageSelect = 31;
+constexpr uint32_t kPeripheralClockHz = 100'000'000;
 
 } // namespace
 
-bool EthercatPhy::start_clock() {
+EthercatPhy::ClockStartup EthercatPhy::poll_clocks() {
+    constexpr uint32_t timeout_quarter_us = 10'000 * 4;
+    const auto now = timer::Timer::timestamp_quarter_us();
+    switch (clock_phase_) {
+    case ClockPhase::kStart:
+        request_clock_resources();
+        clock_start_ = now;
+        clock_phase_ = ClockPhase::kEnableResources;
+        return ClockStartup::kPending;
+    case ClockPhase::kEnableResources:
+        if (now - clock_start_ >= timeout_quarter_us)
+            break;
+        if (!sysctl_resource_target_is_busy(HPM_SYSCTL, sysctl_resource_esc0)
+            && !sysctl_resource_target_is_busy(HPM_SYSCTL, sysctl_resource_gptmr2)
+            && !clock_nodes_busy()) {
+            set_clock_dividers();
+            clock_phase_ = ClockPhase::kSwitchClocks;
+        }
+        return ClockStartup::kPending;
+    case ClockPhase::kSwitchClocks:
+        if (now - clock_start_ >= timeout_quarter_us)
+            break;
+        if (clock_nodes_busy())
+            return ClockStartup::kPending;
+        if (clock_get_frequency(clock_esc0) != kPeripheralClockHz
+            || clock_get_frequency(clock_gptmr2) != kPeripheralClockHz)
+            break;
+
+        configure_esc();
+        if (!start_reference_clock())
+            break;
+        clock_phase_ = ClockPhase::kReady;
+        return ClockStartup::kReady;
+    case ClockPhase::kReady: return ClockStartup::kReady;
+    case ClockPhase::kFailed: return ClockStartup::kFailed;
+    }
+
+    clock_phase_ = ClockPhase::kFailed;
+    return ClockStartup::kFailed;
+}
+
+void EthercatPhy::request_clock_resources() {
     kPhyReset.configure_controller();
     kPhyReset.set_active(true);
     kPhyReset.configure_as_output();
     kPhyReset.configure_ioc_function();
 
-    clock_add_to_group(clock_esc0, 0);
-    if (clock_set_source_divider(clock_esc0, clk_src_pll1_clk0, 4) != status_success
-        || clock_get_frequency(clock_esc0) != 100'000'000) {
-        return false;
+    // The SDK waits indefinitely after linking a resource. Issue the group 0 writes here
+    // and poll the resource status on subsequent main-loop iterations.
+    constexpr uint32_t bits_per_group_word = 32;
+    for (const auto resource : {sysctl_resource_esc0, sysctl_resource_gptmr2}) {
+        const uint32_t bit = resource - sysctl_resource_linkable_start;
+        HPM_SYSCTL->GROUP0[bit / bits_per_group_word].SET = 1U << (bit % bits_per_group_word);
     }
+}
 
+bool EthercatPhy::clock_nodes_busy() {
+    return sysctl_clock_target_is_busy(HPM_SYSCTL, clock_node_esc0)
+        || sysctl_clock_target_is_busy(HPM_SYSCTL, clock_node_gptmr2);
+}
+
+void EthercatPhy::set_clock_dividers() {
+    constexpr uint32_t divider = 4;
+    constexpr uint32_t fields = SYSCTL_CLOCK_MUX_MASK | SYSCTL_CLOCK_DIV_MASK;
+    constexpr uint32_t config =
+        SYSCTL_CLOCK_MUX_SET(clock_source_pll1_clk0) | SYSCTL_CLOCK_DIV_SET(divider - 1);
+    for (const auto node : {clock_node_esc0, clock_node_gptmr2})
+        HPM_SYSCTL->CLOCK[node] = (HPM_SYSCTL->CLOCK[node] & ~fields) | config;
+}
+
+void EthercatPhy::configure_esc() {
     configure_pins();
     HPM_ESC->GPR_CFG0 = HPM_ESC->GPR_CFG0 | ESC_GPR_CFG0_PORT2_DIS_MASK;
     HPM_ESC->PHY_CFG0 = ESC_PHY_CFG0_MAC_SPEED_SET(1);
@@ -48,7 +111,6 @@ bool EthercatPhy::start_clock() {
         .phy_refclk_en = false,
     };
     esc_config_eeprom_and_clock(HPM_ESC, &config);
-    return start_reference_clock();
 }
 
 void EthercatPhy::disconnect_links() { esc_config_nmii_link_source(HPM_ESC, false, false, false); }
@@ -77,15 +139,8 @@ bool EthercatPhy::configure_links() {
 }
 
 bool EthercatPhy::start_reference_clock() {
-    constexpr uint32_t timer_clock_hz = 100'000'000;
     constexpr uint32_t reference_clock_hz = 25'000'000;
-    constexpr uint32_t period_ticks = timer_clock_hz / reference_clock_hz;
-
-    clock_add_to_group(clock_gptmr2, 0);
-    if (clock_set_source_divider(clock_gptmr2, clk_src_pll1_clk0, 4) != status_success
-        || clock_get_frequency(clock_gptmr2) != timer_clock_hz) {
-        return false;
-    }
+    constexpr uint32_t period_ticks = kPeripheralClockHz / reference_clock_hz;
 
     gptmr_channel_config_t config;
     gptmr_channel_get_default_config(HPM_GPTMR2, &config);

@@ -14,7 +14,7 @@ void StatusLed::set_color(uint8_t red, uint8_t green, uint8_t blue) {
 
 void StatusLed::show_assertion() {
     if (auto* driver = ws2812.try_get())
-        driver->set_value(255, 0, 0);
+        driver->show_assertion();
 }
 
 } // namespace librmcs::firmware::led

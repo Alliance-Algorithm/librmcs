@@ -6,6 +6,7 @@
 
 #include <hpm_clock_drv.h>
 #include <hpm_common.h>
+#include <hpm_csr_drv.h>
 #include <hpm_dma_mgr.h>
 #include <hpm_dmamux_src.h>
 #include <hpm_dmav2_drv.h>
@@ -90,13 +91,13 @@ public:
     }
 
     bool set_value(uint8_t red, uint8_t green, uint8_t blue) {
+        if (dma_channel_is_enable(dma_resource_.base, dma_resource_.channel))
+            return false;
+
         // The LED is too bright; reduce the brightness.
         red /= 8;
         green /= 8;
         blue /= 8;
-
-        if (dma_channel_is_enable(dma_resource_.base, dma_resource_.channel))
-            return false;
 
         const uint32_t grb = (static_cast<uint32_t>(green) << 16)
                            | (static_cast<uint32_t>(red) << 8) | static_cast<uint32_t>(blue);
@@ -113,9 +114,18 @@ public:
         auto& ctrl = dma_resource_.base->CHCTRL[dma_resource_.channel];
         ctrl.SRCADDR = reinterpret_cast<uintptr_t>(compare_values_.data());
         ctrl.TRANSIZE = compare_values_.size();
-        ctrl.CTRL |= DMAV2_CHCTRL_CTRL_ENABLE_MASK;
+        return dma_enable_channel(dma_resource_.base, dma_resource_.channel) == status_success;
+    }
 
-        return true;
+    void show_assertion() {
+        // DMA progresses with interrupts disabled. Use the core counter even before Timer init.
+        constexpr uint32_t timeout_us = 1'000;
+        const uint32_t timeout_cycles = timeout_us * clock_get_core_clock_ticks_per_us();
+        const auto start = hpm_csr_get_core_cycle();
+        do {
+            if (set_value(255, 0, 0))
+                return;
+        } while (hpm_csr_get_core_cycle() - start < timeout_cycles);
     }
 
 private:

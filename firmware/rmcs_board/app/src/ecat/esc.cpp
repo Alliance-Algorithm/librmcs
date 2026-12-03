@@ -26,8 +26,14 @@ bool Esc::poll_startup() {
     const auto elapsed = Timer::timestamp_quarter_us() - phase_start_;
     switch (startup_) {
     case Startup::kClock:
-        startup_ = EthercatPhy::start_clock() ? Startup::kEeprom : Startup::kFailed;
-        phase_start_ = Timer::timestamp_quarter_us();
+        switch (phy_.poll_clocks()) {
+        case EthercatPhy::ClockStartup::kPending: break;
+        case EthercatPhy::ClockStartup::kReady:
+            startup_ = Startup::kEeprom;
+            phase_start_ = Timer::timestamp_quarter_us();
+            break;
+        case EthercatPhy::ClockStartup::kFailed: startup_ = Startup::kFailed; break;
+        }
         break;
     case Startup::kEeprom:
         service_eeprom();
@@ -119,7 +125,7 @@ void Esc::write(uint16_t address, const void* data, uint16_t size) {
 extern "C" {
 void ESC_read(uint16_t address, void* buf, uint16_t len) { Esc::read(address, buf, len); }
 void ESC_write(uint16_t address, void* buf, uint16_t len) { Esc::write(address, buf, len); }
-// Esc::start initializes the hardware before SOES starts.
+// Esc::poll_startup initializes the hardware before SOES starts.
 void ESC_init(const esc_cfg_t*) {}
 }
 

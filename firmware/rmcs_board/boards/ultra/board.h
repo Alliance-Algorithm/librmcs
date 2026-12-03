@@ -4,7 +4,6 @@
 #include <stdint.h>
 
 #include <hpm_common.h>
-#include <hpm_soc.h>
 
 #define BOARD_NAME                     "RMCS_Slave_Ultra"
 #define BOARD_UF2_SIGNATURE            (0x0A4D5048UL)

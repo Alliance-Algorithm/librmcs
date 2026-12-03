@@ -2,6 +2,8 @@
 
 #include <cstdint>
 
+#include "ethercat_phy.hpp"
+
 namespace librmcs::firmware::ecat {
 
 class Esc {
@@ -14,6 +16,7 @@ public:
 private:
     enum class Startup : uint8_t { kClock, kEeprom, kReferenceClock, kPhyReset, kReady, kFailed };
 
+    board::EthercatPhy phy_;
     Startup startup_ = Startup::kClock;
     uint32_t phase_start_ = 0;
 };

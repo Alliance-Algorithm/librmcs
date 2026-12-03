@@ -7,6 +7,7 @@
 
 #include <hpm_clock_drv.h>
 #include <hpm_common.h>
+#include <hpm_csr_drv.h>
 #include <hpm_dma_mgr.h>
 #include <hpm_dmamux_src.h>
 #include <hpm_dmav2_drv.h>
@@ -51,11 +52,11 @@ public:
         last_send_tick_ = timer::Timer::timestamp_quarter_us();
     }
 
-    void set_value(uint8_t red, uint8_t green, uint8_t blue) {
+    bool set_value(uint8_t red, uint8_t green, uint8_t blue) {
         const uint32_t now = timer::Timer::timestamp_quarter_us();
         if (now - last_send_tick_ < kMinFrameSpacingTicks
             || dma_channel_is_enable(dma_resource_.base, dma_resource_.channel))
-            return;
+            return false;
 
         const uint32_t grb = (static_cast<uint32_t>(green / kBrightnessDivisor) << 16)
                            | (static_cast<uint32_t>(red / kBrightnessDivisor) << 8)
@@ -76,8 +77,22 @@ public:
         // Publish the frame and DMA registers before enabling the channel.
         std::atomic_signal_fence(std::memory_order_release);
         fenceiorw();
-        (void)dma_enable_channel(dma_resource_.base, dma_resource_.channel);
+        if (dma_enable_channel(dma_resource_.base, dma_resource_.channel) != status_success)
+            return false;
         last_send_tick_ = timer::Timer::timestamp_quarter_us();
+        return true;
+    }
+
+    void show_assertion() {
+        // Give the previous frame time to finish and allow the 350 us frame spacing.
+        // Use the core counter so a stalled machine timer cannot hang the assertion path.
+        constexpr uint32_t timeout_us = 1'000;
+        const uint32_t timeout_cycles = timeout_us * clock_get_core_clock_ticks_per_us();
+        const auto start = hpm_csr_get_core_cycle();
+        do {
+            if (set_value(255, 0, 0))
+                return;
+        } while (hpm_csr_get_core_cycle() - start < timeout_cycles);
     }
 
 private:
@@ -195,7 +210,7 @@ void StatusLed::set_color(uint8_t red, uint8_t green, uint8_t blue) {
 
 void StatusLed::show_assertion() {
     if (auto* driver = ws2812.try_get())
-        driver->set_value(255, 0, 0);
+        driver->show_assertion();
 }
 
 } // namespace librmcs::firmware::led
