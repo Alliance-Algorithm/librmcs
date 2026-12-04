@@ -23,7 +23,6 @@
 #include "firmware/rmcs_board/app/src/spi/spi.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
-#include "rs485.hpp"
 
 namespace librmcs::firmware {
 
@@ -183,10 +182,10 @@ void uart2_isr() { uart_array[2]->irq_handler(); }
 SDK_DECLARE_EXT_ISR_M(BOARD_UART_DBUS(IRQn_UART, ), uart_dbus_isr)
 void uart_dbus_isr() { uart_dbus->irq_handler(); }
 
-SDK_DECLARE_EXT_ISR_M(BOARD_RS4850_IRQ, rs4850_isr)
-void rs4850_isr() { rs485::ports[0]->irq_handler(); }
+SDK_DECLARE_EXT_ISR_M(BOARD_RS4850(IRQn_UART, ), rs4850_isr)
+void rs4850_isr() { rs4850->irq_handler(); }
 
-SDK_DECLARE_EXT_ISR_M(BOARD_RS4851_IRQ, rs4851_isr)
-void rs4851_isr() { rs485::ports[1]->irq_handler(); }
+SDK_DECLARE_EXT_ISR_M(BOARD_RS4851(IRQn_UART, ), rs4851_isr)
+void rs4851_isr() { rs4851->irq_handler(); }
 
 } // namespace librmcs::firmware::board

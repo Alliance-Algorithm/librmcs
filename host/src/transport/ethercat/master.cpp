@@ -36,6 +36,8 @@
 #include <linux/if.h> // IWYU pragma: keep (IFF_LOWER_UP; must follow net/if.h)
 // clang-format on
 
+#include <librmcs/spec/rmcs_board_ultra/ethercat.hpp>
+
 #include "core/src/protocol/ethercat/process_data.hpp"
 #include "host/src/logging/logging.hpp"
 
@@ -66,11 +68,10 @@ void Master::start(std::string_view interface, bool allow_version_mismatch) {
     if (count != 1)
         throw std::runtime_error{std::format("Expected one EtherCAT slave, found {}", count)};
 
-    using core::protocol::ethercat::kProductCode;
-    using core::protocol::ethercat::kRevision;
-    using core::protocol::ethercat::kVendorId;
-    if (slaves_[slave].eep_man != kVendorId || slaves_[slave].eep_id != kProductCode
-        || slaves_[slave].eep_rev != kRevision) {
+    using spec::rmcs_board_ultra::EthercatIdentity;
+    if (slaves_[slave].eep_man != EthercatIdentity::kVendorId
+        || slaves_[slave].eep_id != EthercatIdentity::kProductCode
+        || slaves_[slave].eep_rev != EthercatIdentity::kRevision) {
         throw std::runtime_error{std::format(
             "Unexpected EtherCAT identity (vendor {:#x}, product {:#x}, revision {})",
             slaves_[slave].eep_man, slaves_[slave].eep_id, slaves_[slave].eep_rev)};

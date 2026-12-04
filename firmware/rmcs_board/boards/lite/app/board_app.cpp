@@ -61,11 +61,8 @@ uint32_t Uart::init_clock(UART_Type* ptr) {
 }
 
 uint32_t Uart::init_hardware(UART_Type* ptr) {
-    constexpr uint32_t tx_pad = IOC_PAD_PAD_CTL_PE_SET(1) | // Pull enable
-                                IOC_PAD_PAD_CTL_PS_SET(1);  // Pull select - Pull up
-    constexpr uint32_t rx_pad = IOC_PAD_PAD_CTL_PE_SET(1) | // Pull enable
-                                IOC_PAD_PAD_CTL_PS_SET(1) | // Pull select - Pull up
-                                IOC_PAD_PAD_CTL_HYS_SET(1); // Enable Schmitt trigger
+    constexpr uint32_t tx_pad = IOC_PAD_PAD_CTL_PE_SET(1) | IOC_PAD_PAD_CTL_PS_SET(1);
+    constexpr uint32_t rx_pad = tx_pad | IOC_PAD_PAD_CTL_HYS_SET(1);
     if (ptr == HPM_UART0) {
         HPM_IOC->PAD[IOC_PAD_PY01].FUNC_CTL = IOC_PY01_FUNC_CTL_UART0_RXD;
         HPM_IOC->PAD[IOC_PAD_PY01].PAD_CTL = rx_pad;

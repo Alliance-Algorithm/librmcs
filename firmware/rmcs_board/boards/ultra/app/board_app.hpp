@@ -17,6 +17,11 @@ namespace librmcs::firmware::board {
 #define BOARD_UART1(prefix, suffix)     prefix##0##suffix
 #define BOARD_UART2(prefix, suffix)     prefix##7##suffix
 
+#define BOARD_RS4850(prefix, suffix) prefix##1##suffix
+#define BOARD_RS4851(prefix, suffix) prefix##4##suffix
+
+inline constexpr bool kRejectInvalidUartConfig = true;
+
 #define BOARD_SPI_BMI088(prefix, suffix) prefix##3##suffix
 
 inline constexpr GpioPin kBmi088GyroIntPin = make_gpio_pin<gpiom_soc_gpio0, 'D', 7, false>();

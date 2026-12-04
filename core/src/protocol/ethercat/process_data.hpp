@@ -10,10 +10,6 @@
 
 namespace librmcs::core::protocol::ethercat {
 
-// Private engineering identity. Do not use as a production ETG Vendor ID.
-inline constexpr uint32_t kVendorId = 0;
-inline constexpr uint32_t kProductCode = 0x554c5452;
-inline constexpr uint32_t kRevision = 1;
 inline constexpr uint16_t kSoftwareVersionIndex = 0x100a;
 
 class ProcessData {

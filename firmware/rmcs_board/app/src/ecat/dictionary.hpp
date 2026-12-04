@@ -12,7 +12,6 @@ class Dictionary {
     using ProcessData = core::protocol::ethercat::ProcessData;
 
 public:
-    static constexpr char kName[] = "RMCS Board Ultra";
     static constexpr uint16_t kOutput = 0x7000;
     static constexpr uint16_t kInput = 0x6000;
     static constexpr uint16_t kRxPdo = 0x1600;

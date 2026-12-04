@@ -31,7 +31,10 @@ bool Slave::try_start() {
     config.esc_hw_eep_handler = Esc::service_eeprom;
     config.safeoutput_override = [] { slave->reset_session(); };
     ecat_slv_init(&config);
-    return !stop_on_sync_manager_timeout();
+    if (stop_on_sync_manager_timeout())
+        return false;
+    esc_.enable_links();
+    return true;
 }
 
 void Slave::poll() {

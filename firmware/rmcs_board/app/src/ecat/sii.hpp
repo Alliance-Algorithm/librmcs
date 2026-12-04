@@ -10,6 +10,7 @@ extern "C" {
 }
 
 #include "core/src/protocol/ethercat/process_data.hpp"
+#include "ethercat_hardware.hpp"
 #include "firmware/rmcs_board/app/src/ecat/dictionary.hpp"
 #include "firmware/rmcs_board/app/src/ecat/ecat_options.h"
 
@@ -21,6 +22,7 @@ public:
     using Image = std::array<uint16_t, kWordCount>;
 
     static consteval Image make_image() {
+        using board::EthercatIdentity;
         using core::protocol::ethercat::ProcessData;
 
         Sii sii;
@@ -28,9 +30,9 @@ public:
         config[0] = 0x0c80; // On-chip PDI; enhanced link detection is disabled.
         config[1] = 0x6681;
         config[7] = sii.checksum();
-        sii.write_id(8, core::protocol::ethercat::kVendorId);
-        sii.write_id(10, core::protocol::ethercat::kProductCode);
-        sii.write_id(12, core::protocol::ethercat::kRevision);
+        sii.write_id(8, EthercatIdentity::kVendorId);
+        sii.write_id(10, EthercatIdentity::kProductCode);
+        sii.write_id(12, EthercatIdentity::kRevision);
         config[0x18] = MBX0_sma_b;
         config[0x19] = MBX0_sml_b;
         config[0x1a] = MBX1_sma_b;
@@ -43,15 +45,15 @@ public:
         config[0x3e] = (sizeof(Image) / 128) - 1;
         config[0x3f] = 1;
 
-        constexpr size_t name_length = sizeof(Dictionary::kName) - 1;
+        constexpr const auto& name = EthercatIdentity::kName;
+        constexpr size_t name_length = sizeof(name) - 1;
+        static_assert(name_length <= UINT8_MAX);
         constexpr size_t name_words = (name_length + 1) / 2;
         sii.append(10); // Strings
         sii.append(1 + name_words);
         sii.append(1 | (name_length << 8));
         for (size_t i = 0; i < name_length; i += 2) {
-            sii.append(
-                static_cast<uint16_t>(Dictionary::kName[i])
-                | (static_cast<uint16_t>(Dictionary::kName[i + 1]) << 8));
+            sii.append(static_cast<uint16_t>(name[i]) | (static_cast<uint16_t>(name[i + 1]) << 8));
         }
 
         sii.append(30);                   // General

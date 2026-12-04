@@ -1,6 +1,6 @@
 #pragma once
 
-#include <hpm_soc.h> // IWYU pragma: keep; BOARD_UART macros form SoC symbols via token pasting.
+#include <hpm_soc.h> // IWYU pragma: keep; port macros form SoC symbols via token pasting.
 #include <hpm_uart_drv.h>
 
 #include <librmcs/data/datas.hpp>
@@ -55,5 +55,27 @@ inline constinit uart::Uart::Lazy uart_array[]{
     uart::Uart::Lazy{data::DataId::kUart3, kUartConfigs[3], 115200, parity_none},
 #endif
 };
+
+#ifdef BOARD_RS4850
+inline constexpr uart::HardwareConfig kRs4850Config = {
+    .base = BOARD_RS4850(HPM_UART, _BASE),
+    .irq_num = BOARD_RS4850(IRQn_UART, ),
+    .dma_src_tx = BOARD_RS4850(HPM_DMA_SRC_UART, _TX),
+    .dma_src_rx = BOARD_RS4850(HPM_DMA_SRC_UART, _RX),
+};
+
+inline constinit uart::Uart::Lazy rs4850{data::DataId::kRs4850, kRs4850Config, 115200, parity_none};
+#endif
+
+#ifdef BOARD_RS4851
+inline constexpr uart::HardwareConfig kRs4851Config = {
+    .base = BOARD_RS4851(HPM_UART, _BASE),
+    .irq_num = BOARD_RS4851(IRQn_UART, ),
+    .dma_src_tx = BOARD_RS4851(HPM_DMA_SRC_UART, _TX),
+    .dma_src_rx = BOARD_RS4851(HPM_DMA_SRC_UART, _RX),
+};
+
+inline constinit uart::Uart::Lazy rs4851{data::DataId::kRs4851, kRs4851Config, 115200, parity_none};
+#endif
 
 } // namespace librmcs::firmware::board

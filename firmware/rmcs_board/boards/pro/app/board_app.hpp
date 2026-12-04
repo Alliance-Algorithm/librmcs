@@ -26,6 +26,8 @@ namespace spec = librmcs::spec::rmcs_board_pro;
 #define BOARD_UART2(prefix, suffix)     prefix##0##suffix
 #define BOARD_UART3(prefix, suffix)     prefix##1##suffix
 
+inline constexpr bool kRejectInvalidUartConfig = false;
+
 #define BOARD_SPI_BMI088(prefix, suffix) prefix##2##suffix
 
 constexpr GpioPin kBmi088GyroIntPin = make_gpio_pin<gpiom_soc_gpio0, 'B', 15, false>();
@@ -43,6 +45,8 @@ constexpr GpioPin kUserHsFsSwitchPin = make_gpio_pin<gpiom_soc_gpio0, 'Y', 4, fa
 
 constexpr AnalogGpioPin kWs2812Pin = {
     make_gpio_pin<gpiom_soc_gpio0, 'B', 4>(), HPM_PWM1_BASE, IOC_PB04_FUNC_CTL_PWM1_P_0, 0};
+
+#define BOARD_HAS_USER_GPIO 1
 
 inline constexpr AnalogGpioPin kGpioHardwareDescriptors[]{
     {make_gpio_pin<gpiom_soc_gpio0, 'B', 0>(), HPM_PWM0_BASE, IOC_PB00_FUNC_CTL_PWM0_P_0, 0},

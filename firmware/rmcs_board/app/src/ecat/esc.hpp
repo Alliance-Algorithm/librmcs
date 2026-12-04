@@ -2,13 +2,14 @@
 
 #include <cstdint>
 
-#include "ethercat_phy.hpp"
+#include "ethercat_hardware.hpp"
 
 namespace librmcs::firmware::ecat {
 
 class Esc {
 public:
     bool poll_startup();
+    void enable_links();
     bool stop_on_sync_manager_timeout();
     static bool sync_manager_timed_out() { return sync_manager_timed_out_; }
     static void service_eeprom();
@@ -16,6 +17,7 @@ public:
     static void write(uint16_t address, const void* data, uint16_t size);
 
 private:
+    static void stop_links();
     static void wait_for_sync_manager(uint16_t address, uint8_t expected);
 
     enum class Startup : uint8_t {
@@ -28,7 +30,8 @@ private:
         kFailed,
     };
 
-    board::EthercatPhy phy_;
+    board::EthercatHardware hardware_;
+    board::EthercatPhy phy_{board::kEthercatPhyConfig};
     Startup startup_ = Startup::kClock;
     uint32_t phase_start_ = 0;
     static inline bool sync_manager_timed_out_ = false;

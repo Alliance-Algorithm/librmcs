@@ -13,25 +13,24 @@ extern "C" {
 #include <esc.h>
 }
 
-#include "ethercat_phy.hpp"
+#include "ethercat_hardware.hpp"
 #include "firmware/rmcs_board/app/src/ecat/sii.hpp"
+#include "firmware/rmcs_board/app/src/ecat/startup_status.hpp"
 #include "firmware/rmcs_board/app/src/timer/timer.hpp"
 
 namespace librmcs::firmware::ecat {
 
 bool Esc::poll_startup() {
-    using board::EthercatPhy;
+    using board::EthercatHardware;
     using timer::Timer;
-    using StartupStatus = EthercatPhy::StartupStatus;
     constexpr uint32_t eeprom_timeout_quarter_us = 20'000 * 4;
-    constexpr uint32_t reference_clock_wait_quarter_us = 1'000 * 4;
-    constexpr uint32_t phy_reset_wait_quarter_us = 15'000 * 4;
     const auto elapsed = Timer::timestamp_quarter_us() - phase_start_;
     switch (startup_) {
     case Startup::kClock:
-        switch (phy_.poll_clocks()) {
+        switch (hardware_.poll_clocks()) {
         case StartupStatus::kPending: break;
         case StartupStatus::kReady:
+            EthercatHardware::set_links(false, false);
             startup_ = Startup::kEeprom;
             phase_start_ = Timer::timestamp_quarter_us();
             break;
@@ -41,7 +40,6 @@ bool Esc::poll_startup() {
     case Startup::kEeprom:
         service_eeprom();
         if ((HPM_ESC->ESC_DL_STAT & ESC_ESC_DL_STAT_EPLC_MASK) != 0) {
-            EthercatPhy::disconnect_links();
             startup_ = Startup::kReferenceClock;
             phase_start_ = Timer::timestamp_quarter_us();
         } else if (elapsed >= eeprom_timeout_quarter_us) {
@@ -49,23 +47,23 @@ bool Esc::poll_startup() {
         }
         break;
     case Startup::kReferenceClock:
-        if (elapsed >= reference_clock_wait_quarter_us) {
-            EthercatPhy::release_reset();
+        if (elapsed >= EthercatHardware::kReferenceClockSettleQuarterUs) {
+            EthercatHardware::set_phy_reset(false);
             startup_ = Startup::kPhyReset;
             phase_start_ = Timer::timestamp_quarter_us();
         }
         break;
     case Startup::kPhyReset:
-        if (elapsed >= phy_reset_wait_quarter_us)
+        if (elapsed >= EthercatHardware::kPhyStartupQuarterUs)
             startup_ = Startup::kPhyLinks;
         break;
     case Startup::kPhyLinks:
-        switch (phy_.poll_links()) {
+        switch (phy_.poll_startup()) {
         case StartupStatus::kPending: break;
         case StartupStatus::kReady: {
             const auto dl_status = HPM_ESC->ESC_DL_STAT;
             if ((dl_status & ESC_ESC_DL_STAT_EPLC_MASK) == 0) {
-                EthercatPhy::stop_links();
+                stop_links();
                 startup_ = Startup::kFailed;
                 break;
             }
@@ -74,13 +72,25 @@ bool Esc::poll_startup() {
             startup_ = Startup::kReady;
             break;
         }
-        case StartupStatus::kFailed: startup_ = Startup::kFailed; break;
+        case StartupStatus::kFailed:
+            stop_links();
+            startup_ = Startup::kFailed;
+            break;
         }
         break;
     case Startup::kReady:
-    case Startup::kFailed: break; // Keep USB DFU available if EtherCAT cannot start.
+    case Startup::kFailed: break;
     }
     return startup_ == Startup::kReady;
+}
+
+void Esc::enable_links() {
+    board::EthercatHardware::set_links(phy_.port0_ready(), phy_.port1_ready());
+}
+
+void Esc::stop_links() {
+    board::EthercatHardware::set_links(false, false);
+    board::EthercatHardware::set_phy_reset(true);
 }
 
 bool Esc::stop_on_sync_manager_timeout() {
@@ -95,7 +105,7 @@ bool Esc::stop_on_sync_manager_timeout() {
     const uint16_t status = ESCvar.ALstatus;
     write(ESCREG_ALERROR, &error, sizeof(error));
     write(ESCREG_ALSTATUS, &status, sizeof(status));
-    board::EthercatPhy::stop_links();
+    stop_links();
     startup_ = Startup::kFailed;
     return true;
 }
