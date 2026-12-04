@@ -120,12 +120,28 @@ public:
     void show_assertion() {
         // DMA progresses with interrupts disabled. Use the core counter even before Timer init.
         constexpr uint32_t timeout_us = 1'000;
-        const uint32_t timeout_cycles = timeout_us * clock_get_core_clock_ticks_per_us();
+        // The last PWM compare can take effect after DMA stops. Allow for that
+        // and the WS2812B's >280 us reset-low interval.
+        constexpr uint32_t idle_wait_us = 300;
+        const uint32_t cycles_per_us = clock_get_core_clock_ticks_per_us();
+        const uint32_t timeout_cycles = timeout_us * cycles_per_us;
+        const uint32_t idle_wait_cycles = idle_wait_us * cycles_per_us;
         const auto start = hpm_csr_get_core_cycle();
-        do {
-            if (set_value(255, 0, 0))
+
+        while (true) {
+            while (dma_channel_is_enable(dma_resource_.base, dma_resource_.channel)) {
+                if (hpm_csr_get_core_cycle() - start >= timeout_cycles)
+                    return;
+            }
+
+            const auto idle_start = hpm_csr_get_core_cycle();
+            if (idle_start - start >= timeout_cycles - idle_wait_cycles)
                 return;
-        } while (hpm_csr_get_core_cycle() - start < timeout_cycles);
+            while (hpm_csr_get_core_cycle() - idle_start < idle_wait_cycles) {}
+
+            if (hpm_csr_get_core_cycle() - start >= timeout_cycles || set_value(255, 0, 0))
+                return;
+        }
     }
 
 private:

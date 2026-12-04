@@ -77,10 +77,10 @@ public:
         // Publish the frame and DMA registers before enabling the channel.
         std::atomic_signal_fence(std::memory_order_release);
         fenceiorw();
-        if (dma_enable_channel(dma_resource_.base, dma_resource_.channel) != status_success)
-            return false;
+        const auto enable_status = dma_enable_channel(dma_resource_.base, dma_resource_.channel);
+        // The SDK writes the enable bit even when its status check fails.
         last_send_tick_ = timer::Timer::timestamp_quarter_us();
-        return true;
+        return enable_status == status_success;
     }
 
     void show_assertion() {
