@@ -7,8 +7,8 @@ extern "C" {
 #include <esc_coe.h>
 }
 
+#include "board_app.hpp"
 #include "core/src/protocol/ethercat/process_data.hpp"
-#include "ethercat_hardware.hpp"
 
 namespace librmcs::firmware::ecat {
 

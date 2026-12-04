@@ -58,14 +58,17 @@ StartupStatus Jl1111::poll_startup() {
             link_phase_ = LinkPhase::kFinish;
         }
         break;
-    case LinkPhase::kFinish:
-        Mdio::release_access();
-        if (!port0_ready_ && !port1_ready_) {
+    case LinkPhase::kFinish: {
+        const auto result = mdio_.poll_release_access();
+        if (result == StartupStatus::kPending)
+            break;
+        if (result == StartupStatus::kFailed || (!port0_ready_ && !port1_ready_)) {
             link_phase_ = LinkPhase::kFailed;
             return StartupStatus::kFailed;
         }
         link_phase_ = LinkPhase::kReady;
         return StartupStatus::kReady;
+    }
     case LinkPhase::kReady: return StartupStatus::kReady;
     case LinkPhase::kFailed: return StartupStatus::kFailed;
     }

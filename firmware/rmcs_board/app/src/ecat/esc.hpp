@@ -2,7 +2,8 @@
 
 #include <cstdint>
 
-#include "ethercat_hardware.hpp"
+#include "board_app.hpp"
+#include "firmware/rmcs_board/app/src/ecat/ethercat_hardware.hpp"
 
 namespace librmcs::firmware::ecat {
 
@@ -17,7 +18,7 @@ public:
     static void write(uint16_t address, const void* data, uint16_t size);
 
 private:
-    static void stop_links();
+    void stop_links();
     static void wait_for_sync_manager(uint16_t address, uint8_t expected);
 
     enum class Startup : uint8_t {
@@ -26,11 +27,12 @@ private:
         kReferenceClock,
         kPhyReset,
         kPhyLinks,
+        kCleanupMdio,
         kReady,
         kFailed,
     };
 
-    board::EthercatHardware hardware_;
+    EthercatHardware hardware_{board::kEthercatHardwareConfig};
     board::EthercatPhy phy_{board::kEthercatPhyConfig};
     Startup startup_ = Startup::kClock;
     uint32_t phase_start_ = 0;

@@ -6,12 +6,12 @@
 #include <hpm_esc_regs.h>
 #include <hpm_soc.h>
 
+#include "firmware/rmcs_board/app/src/ecat/startup_status.hpp"
 #include "firmware/rmcs_board/app/src/timer/timer.hpp"
 
 namespace librmcs::firmware::ecat {
 
 Mdio::Status Mdio::poll(uint8_t address, uint8_t reg, uint16_t& value, bool write) {
-    constexpr uint32_t timeout_quarter_us = 500 * 4;
     const auto now = timer::Timer::timestamp_quarter_us();
     if (phase_ == Phase::kIdle) {
         esc_enable_pdi_access_mii_management(HPM_ESC);
@@ -20,9 +20,8 @@ Mdio::Status Mdio::poll(uint8_t address, uint8_t reg, uint16_t& value, bool writ
     }
     const auto status = HPM_ESC->MII_MNG_CS;
     const bool busy = (status & ESC_MII_MNG_CS_BUSY_MASK) != 0;
-    const bool pdi_has_access = (HPM_ESC->MIIM_PDI_ACC_STAT & ESC_MIIM_PDI_ACC_STAT_ACC_MASK) != 0;
-    if (busy || !pdi_has_access) {
-        if (now - phase_start_ < timeout_quarter_us)
+    if (busy || !pdi_has_access()) {
+        if (now - phase_start_ < kTimeoutQuarterUs)
             return Status::kPending;
         phase_ = Phase::kIdle;
         return Status::kFailed;
@@ -55,6 +54,35 @@ Mdio::Status Mdio::poll(uint8_t address, uint8_t reg, uint16_t& value, bool writ
     return Status::kReady;
 }
 
-void Mdio::release_access() { esc_disable_pdi_access_mii_management(HPM_ESC); }
+StartupStatus Mdio::poll_release_access() {
+    if (try_release_access())
+        return StartupStatus::kReady;
+
+    // A timed-out command can still be running. Keep PDI access until it completes.
+    const auto now = timer::Timer::timestamp_quarter_us();
+    if (phase_ != Phase::kWaitForRelease) {
+        phase_start_ = now;
+        phase_ = Phase::kWaitForRelease;
+    }
+    if (now - phase_start_ < kTimeoutQuarterUs)
+        return StartupStatus::kPending;
+    return StartupStatus::kFailed;
+}
+
+bool Mdio::try_release_access() {
+    if (pdi_has_access()) {
+        if ((HPM_ESC->MII_MNG_CS & ESC_MII_MNG_CS_BUSY_MASK) != 0)
+            return false;
+        esc_disable_pdi_access_mii_management(HPM_ESC);
+        if (pdi_has_access())
+            return false;
+    }
+    phase_ = Phase::kIdle;
+    return true;
+}
+
+bool Mdio::pdi_has_access() {
+    return (HPM_ESC->MIIM_PDI_ACC_STAT & ESC_MIIM_PDI_ACC_STAT_ACC_MASK) != 0;
+}
 
 } // namespace librmcs::firmware::ecat

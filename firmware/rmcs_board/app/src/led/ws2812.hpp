@@ -1,7 +1,5 @@
 #pragma once
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 
 #include <hpm_clock_drv.h>
@@ -24,17 +22,12 @@
 #include "core/src/utility/assert.hpp"
 #include "core/src/utility/immovable.hpp"
 #include "firmware/rmcs_board/app/src/gpio/analog_gpio_pin.hpp"
-#include "firmware/rmcs_board/app/src/utility/lazy.hpp"
+#include "firmware/rmcs_board/app/src/led/ws2812_frame.hpp"
 
 namespace librmcs::firmware::led {
 
 class Ws2812 : private core::utility::Immovable {
 public:
-    using Lazy = utility::Lazy<Ws2812>;
-
-    static constexpr size_t kWs2812BitCount = 24;
-    static constexpr uint32_t kWs2812PwmFrequencyHz = 800'000;
-
     static_assert(board::kWs2812Pin.supports_pwm());
     static_assert(board::kWs2812Pin.pwm_base() == HPM_PWM1_BASE);
 
@@ -43,16 +36,16 @@ public:
 
         clock_add_to_group(clock_mot0, 0);
         const uint32_t pwm_clock_hz = clock_get_frequency(clock_mot0);
-        core::utility::assert_always(pwm_clock_hz >= kWs2812PwmFrequencyHz);
+        core::utility::assert_always(pwm_clock_hz >= Ws2812Frame::kBitRateHz);
 
-        const uint32_t pwm_reload = pwm_clock_hz / kWs2812PwmFrequencyHz;
+        const uint32_t pwm_reload = pwm_clock_hz / Ws2812Frame::kBitRateHz;
         core::utility::assert_always(pwm_reload > 1);
 
         compare_bit0_ = static_cast<uint32_t>(static_cast<uint64_t>(pwm_reload) * 8 / 25);
         compare_bit1_ = static_cast<uint32_t>(static_cast<uint64_t>(pwm_reload) * 16 / 25);
         compare_reset_ = pwm_reload;
-        compare_values_[0] = PWM_CMP_CMP_SET(compare_reset_);
-        compare_values_[kWs2812BitCount + 1] = PWM_CMP_CMP_SET(compare_reset_);
+        compare_values_.front() = PWM_CMP_CMP_SET(compare_reset_);
+        compare_values_.back() = PWM_CMP_CMP_SET(compare_reset_);
 
         pwm_deinit(HPM_PWM1);
         pwm_set_reload(HPM_PWM1, 0, pwm_reload);
@@ -94,18 +87,9 @@ public:
         if (dma_channel_is_enable(dma_resource_.base, dma_resource_.channel))
             return false;
 
-        // The LED is too bright; reduce the brightness.
-        red /= 8;
-        green /= 8;
-        blue /= 8;
-
-        const uint32_t grb = (static_cast<uint32_t>(green) << 16)
-                           | (static_cast<uint32_t>(red) << 8) | static_cast<uint32_t>(blue);
-
-        for (size_t i = 0; i < kWs2812BitCount; i++) {
-            const bool is_one = (grb & (1UL << (kWs2812BitCount - 1 - i))) != 0;
-            compare_values_[i + 1] = PWM_CMP_CMP_SET(is_one ? compare_bit1_ : compare_bit0_);
-        }
+        Ws2812Frame::write_data(
+            compare_values_, red, green, blue, PWM_CMP_CMP_SET(compare_bit0_),
+            PWM_CMP_CMP_SET(compare_bit1_));
 
         l1c_dc_writeback(
             reinterpret_cast<uintptr_t>(compare_values_.data()),
@@ -178,9 +162,7 @@ private:
     uint32_t compare_bit1_ = 0;
     uint32_t compare_reset_ = 0;
 
-    alignas(HPM_L1C_CACHELINE_SIZE) std::array<uint32_t, 1 + kWs2812BitCount + 1> compare_values_;
+    alignas(HPM_L1C_CACHELINE_SIZE) Ws2812Frame::Words compare_values_;
 };
-
-inline constinit Ws2812::Lazy ws2812;
 
 } // namespace librmcs::firmware::led

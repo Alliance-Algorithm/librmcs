@@ -71,10 +71,6 @@ file(GLOB_RECURSE PROJECT_SOURCE CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.c"
 )
-get_property(excluded_sources GLOBAL PROPERTY LIBRMCS_APP_EXCLUDED_SOURCES)
-foreach(source IN LISTS excluded_sources)
-    list(REMOVE_ITEM PROJECT_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/src/${source}")
-endforeach()
 if(LIBRMCS_ENABLE_ETHERCAT)
     get_property(board_supports_ethercat GLOBAL PROPERTY LIBRMCS_BOARD_SUPPORTS_ETHERCAT)
     if(NOT board_supports_ethercat)

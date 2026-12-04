@@ -13,7 +13,7 @@ extern "C" {
 #include <esc.h>
 }
 
-#include "ethercat_hardware.hpp"
+#include "board_app.hpp"
 #include "firmware/rmcs_board/app/src/ecat/sii.hpp"
 #include "firmware/rmcs_board/app/src/ecat/startup_status.hpp"
 #include "firmware/rmcs_board/app/src/timer/timer.hpp"
@@ -21,7 +21,6 @@ extern "C" {
 namespace librmcs::firmware::ecat {
 
 bool Esc::poll_startup() {
-    using board::EthercatHardware;
     using timer::Timer;
     constexpr uint32_t eeprom_timeout_quarter_us = 20'000 * 4;
     const auto elapsed = Timer::timestamp_quarter_us() - phase_start_;
@@ -30,7 +29,7 @@ bool Esc::poll_startup() {
         switch (hardware_.poll_clocks()) {
         case StartupStatus::kPending: break;
         case StartupStatus::kReady:
-            EthercatHardware::set_links(false, false);
+            hardware_.set_links(false, false);
             startup_ = Startup::kEeprom;
             phase_start_ = Timer::timestamp_quarter_us();
             break;
@@ -47,14 +46,14 @@ bool Esc::poll_startup() {
         }
         break;
     case Startup::kReferenceClock:
-        if (elapsed >= EthercatHardware::kReferenceClockSettleQuarterUs) {
-            EthercatHardware::set_phy_reset(false);
+        if (elapsed >= board::kEthercatReferenceClockSettleQuarterUs) {
+            hardware_.set_phy_reset(false);
             startup_ = Startup::kPhyReset;
             phase_start_ = Timer::timestamp_quarter_us();
         }
         break;
     case Startup::kPhyReset:
-        if (elapsed >= EthercatHardware::kPhyStartupQuarterUs)
+        if (elapsed >= board::kEthercatPhyStartupQuarterUs)
             startup_ = Startup::kPhyLinks;
         break;
     case Startup::kPhyLinks:
@@ -74,9 +73,14 @@ bool Esc::poll_startup() {
         }
         case StartupStatus::kFailed:
             stop_links();
-            startup_ = Startup::kFailed;
+            startup_ = Startup::kCleanupMdio;
             break;
         }
+        break;
+    case Startup::kCleanupMdio:
+        // With the PHY held in reset, continue polling for the pending MDIO handoff.
+        if (phy_.try_release_mdio_access())
+            startup_ = Startup::kFailed;
         break;
     case Startup::kReady:
     case Startup::kFailed: break;
@@ -84,13 +88,11 @@ bool Esc::poll_startup() {
     return startup_ == Startup::kReady;
 }
 
-void Esc::enable_links() {
-    board::EthercatHardware::set_links(phy_.port0_ready(), phy_.port1_ready());
-}
+void Esc::enable_links() { hardware_.set_links(phy_.port0_ready(), phy_.port1_ready()); }
 
 void Esc::stop_links() {
-    board::EthercatHardware::set_links(false, false);
-    board::EthercatHardware::set_phy_reset(true);
+    hardware_.set_links(false, false);
+    hardware_.set_phy_reset(true);
 }
 
 bool Esc::stop_on_sync_manager_timeout() {
@@ -111,7 +113,7 @@ bool Esc::stop_on_sync_manager_timeout() {
 }
 
 void Esc::service_eeprom() {
-    constexpr auto image = Sii::make_image();
+    constexpr auto image = Sii::make_image<board::EthercatIdentity>();
     if (sync_manager_timed_out_
         || (HPM_ESC->EEPROM_CTRL_STAT & ESC_EEPROM_CTRL_STAT_BUSY_MASK) == 0)
         return;

@@ -18,6 +18,7 @@ public:
         : config_(config) {}
 
     StartupStatus poll_startup();
+    bool try_release_mdio_access() { return mdio_.try_release_access(); }
     bool port0_ready() const { return port0_ready_; }
     bool port1_ready() const { return port1_ready_; }
 

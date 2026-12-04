@@ -10,7 +10,6 @@ extern "C" {
 }
 
 #include "core/src/protocol/ethercat/process_data.hpp"
-#include "ethercat_hardware.hpp"
 #include "firmware/rmcs_board/app/src/ecat/dictionary.hpp"
 #include "firmware/rmcs_board/app/src/ecat/ecat_options.h"
 
@@ -21,8 +20,8 @@ public:
     static constexpr size_t kWordCount = 1024;
     using Image = std::array<uint16_t, kWordCount>;
 
+    template <typename EthercatIdentity>
     static consteval Image make_image() {
-        using board::EthercatIdentity;
         using core::protocol::ethercat::ProcessData;
 
         Sii sii;

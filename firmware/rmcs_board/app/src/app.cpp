@@ -6,11 +6,9 @@
 #include <hpm_dma_mgr.h>
 
 #if defined(LIBRMCS_ENABLE_ETHERCAT)
-# include "ethercat_hardware.hpp"
 # include "firmware/rmcs_board/app/src/ecat/slave.hpp"
-#else
-# include "board_app.hpp"
 #endif
+#include "board_app.hpp"
 #include "firmware/rmcs_board/app/src/buzzer/status_buzzer.hpp"
 #include "firmware/rmcs_board/app/src/led/led.hpp"
 #include "firmware/rmcs_board/app/src/peripherals.hpp"
@@ -42,7 +40,7 @@ App::App() {
 
 #if defined(LIBRMCS_ENABLE_ETHERCAT)
     init_user_button_and_switch_pins();
-    const bool ethercat_selected = board::EthercatHardware::selected();
+    const bool ethercat_selected = board::kModeSwitchPin.is_active();
     if (ethercat_selected)
         ecat::slave.init();
     else
