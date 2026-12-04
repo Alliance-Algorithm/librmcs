@@ -6,7 +6,6 @@
 extern "C" {
 #include <ecat_slv.h>
 #include <esc.h>
-#include <esc_coe.h>
 }
 
 #include "core/src/protocol/ethercat/process_data.hpp"
@@ -31,14 +30,8 @@ bool Slave::try_start() {
     esc_cfg_t config{};
     config.esc_hw_eep_handler = Esc::service_eeprom;
     config.safeoutput_override = [] { slave->reset_session(); };
-    ESC_config(&config);
-    ESC_ALstatus(ESCinit);
-    ESC_ALerror(ALERR_NONE);
-    ESC_stopmbx();
-    ESC_stopinput();
-    ESC_stopoutput();
-    COE_initDefaultValues();
-    return true;
+    ecat_slv_init(&config);
+    return !stop_on_sync_manager_timeout();
 }
 
 void Slave::poll() {
@@ -49,7 +42,7 @@ void Slave::poll() {
 
     const auto previous_state = ESCvar.ALstatus;
     ecat_slv_poll();
-    const bool operational = ESCvar.ALstatus == ESCop;
+    const bool operational = !Esc::sync_manager_timed_out() && ESCvar.ALstatus == ESCop;
     const auto now = timer::Timer::timestamp_quarter_us();
     if (operational && !was_operational_)
         last_outputs_quarter_us_ = now;
@@ -58,6 +51,8 @@ void Slave::poll() {
     constexpr uint32_t pd_timeout_quarter_us = 100'000 * 4;
     if (operational && now - last_outputs_quarter_us_ >= pd_timeout_quarter_us)
         ESC_ALstatusgotoerror(ESCsafeop | ESCerror, ALERR_WATCHDOG);
+    if (stop_on_sync_manager_timeout())
+        return;
     was_operational_ = ESCvar.ALstatus == ESCop;
 
     const bool new_outputs = (ESCvar.ALevent & ESCREG_ALEVENT_SM2) != 0;
@@ -66,6 +61,15 @@ void Slave::poll() {
     DIG_process(DIG_PROCESS_OUTPUTS_FLAG);
     if (new_outputs || ESCvar.ALstatus != previous_state)
         DIG_process(DIG_PROCESS_INPUTS_FLAG);
+}
+
+bool Slave::stop_on_sync_manager_timeout() {
+    if (!esc_.stop_on_sync_manager_timeout())
+        return false;
+
+    reset_session();
+    ready_ = false;
+    return true;
 }
 
 void Slave::receive_process_data() {

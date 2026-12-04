@@ -11,4 +11,25 @@ FetchContent_MakeAvailable(librmcs_soes)
 set(soes_dir "${librmcs_soes_SOURCE_DIR}/soes")
 target_include_directories(app SYSTEM PRIVATE "${soes_dir}" "${soes_dir}/include/sys/gcc")
 target_include_directories(app PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src/ecat")
-sdk_app_src("${soes_dir}/ecat_slv.c" "${soes_dir}/esc.c" "${soes_dir}/esc_coe.c")
+
+# The PDI HAL bounds the write readback. Keep SOES's final state refresh and
+# remove its two unbounded retries without modifying the fetched sources.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${soes_dir}/esc.c")
+file(READ "${soes_dir}/esc.c" soes_esc)
+set(sm_state "enabled")
+foreach(unexpected_bit IN ITEMS 1 0)
+    set(wait_loop "   /* Read back wait until ${sm_state} */
+   do
+   {
+      ESC_SMreadpdi (n);
+   } while ((sm->ActPDI & ESCREG_SMENABLE_BIT) == ${unexpected_bit});")
+    string(REPLACE "${wait_loop}" "   ESC_SMreadpdi (n);" patched_esc "${soes_esc}")
+    if(patched_esc STREQUAL soes_esc)
+        message(FATAL_ERROR "SOES ${sm_state} readback changed; update the bounded PDI integration")
+    endif()
+    set(soes_esc "${patched_esc}")
+    set(sm_state "disabled")
+endforeach()
+set(soes_esc_source "${CMAKE_CURRENT_BINARY_DIR}/soes/esc.c")
+file(CONFIGURE OUTPUT "${soes_esc_source}" CONTENT "${soes_esc}" @ONLY)
+sdk_app_src("${soes_dir}/ecat_slv.c" "${soes_esc_source}" "${soes_dir}/esc_coe.c")

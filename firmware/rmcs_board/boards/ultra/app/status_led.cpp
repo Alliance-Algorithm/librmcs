@@ -84,7 +84,6 @@ public:
     }
 
     void show_assertion() {
-        // Give the previous frame time to finish and allow the 350 us frame spacing.
         // Use the core counter so a stalled machine timer cannot hang the assertion path.
         constexpr uint32_t timeout_us = 1'000;
         const uint32_t timeout_cycles = timeout_us * clock_get_core_clock_ticks_per_us();

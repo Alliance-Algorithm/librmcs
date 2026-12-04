@@ -22,6 +22,7 @@ public:
 
 private:
     bool try_start();
+    bool stop_on_sync_manager_timeout();
     void reset_session();
 
     Esc esc_;

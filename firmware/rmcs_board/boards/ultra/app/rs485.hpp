@@ -1,26 +1,28 @@
 #pragma once
 
-#include <hpm_dmamux_src.h> // IWYU pragma: keep
-#include <hpm_soc.h>        // IWYU pragma: keep
-#include <hpm_soc_irq.h>    // IWYU pragma: keep
+#include <hpm_dmamux_src.h>
+#include <hpm_soc.h>
+#include <hpm_soc_irq.h>
 #include <hpm_uart_drv.h>
 
 #include <librmcs/data/datas.hpp>
 
-#include "board_app.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 
 namespace librmcs::firmware::rs485 {
 
+#define BOARD_RS4850_IRQ IRQn_UART1
+#define BOARD_RS4851_IRQ IRQn_UART4
+
 inline constexpr uart::HardwareConfig kConfigs[]{
-    {.base = BOARD_RS4850(HPM_UART, _BASE),
-     .irq_num = BOARD_RS4850(IRQn_UART, ),
-     .dma_src_tx = BOARD_RS4850(HPM_DMA_SRC_UART, _TX),
-     .dma_src_rx = BOARD_RS4850(HPM_DMA_SRC_UART, _RX)},
-    {.base = BOARD_RS4851(HPM_UART, _BASE),
-     .irq_num = BOARD_RS4851(IRQn_UART, ),
-     .dma_src_tx = BOARD_RS4851(HPM_DMA_SRC_UART, _TX),
-     .dma_src_rx = BOARD_RS4851(HPM_DMA_SRC_UART, _RX)},
+    {.base = HPM_UART1_BASE,
+     .irq_num = BOARD_RS4850_IRQ,
+     .dma_src_tx = HPM_DMA_SRC_UART1_TX,
+     .dma_src_rx = HPM_DMA_SRC_UART1_RX},
+    {.base = HPM_UART4_BASE,
+     .irq_num = BOARD_RS4851_IRQ,
+     .dma_src_tx = HPM_DMA_SRC_UART4_TX,
+     .dma_src_rx = HPM_DMA_SRC_UART4_RX},
 };
 
 inline constinit uart::Uart::Lazy ports[]{

@@ -118,10 +118,9 @@ public:
     }
 
     void show_assertion() {
-        // DMA progresses with interrupts disabled. Use the core counter even before Timer init.
+        // The core counter bounds the wait even before Timer initialization.
         constexpr uint32_t timeout_us = 1'000;
-        // The last PWM compare can take effect after DMA stops. Allow for that
-        // and the WS2812B's >280 us reset-low interval.
+        // Allow PWM to settle after DMA ends and meet the WS2812B's >280 us reset-low interval.
         constexpr uint32_t idle_wait_us = 300;
         const uint32_t cycles_per_us = clock_get_core_clock_ticks_per_us();
         const uint32_t timeout_cycles = timeout_us * cycles_per_us;

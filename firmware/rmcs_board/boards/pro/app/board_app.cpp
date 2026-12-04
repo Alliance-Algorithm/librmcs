@@ -126,20 +126,14 @@ void App::init_user_button_and_switch_pins() {
     kUserButtonPin.configure_pioc_function();
     kUserButtonPin.configure_ioc_function();
     kUserButtonPin.configure_pad_control(
-        IOC_PAD_PAD_CTL_PE_SET(1) | // Pull enable
-        IOC_PAD_PAD_CTL_PS_SET(1) | // Pull select - Pull up
-        IOC_PAD_PAD_CTL_HYS_SET(1)  // Enable Schmitt trigger
-    );
+        IOC_PAD_PAD_CTL_PE_SET(1) | IOC_PAD_PAD_CTL_PS_SET(1) | IOC_PAD_PAD_CTL_HYS_SET(1));
     kUserButtonPin.configure_as_input();
 
     kUserHsFsSwitchPin.configure_controller();
     kUserHsFsSwitchPin.configure_pioc_function();
     kUserHsFsSwitchPin.configure_ioc_function();
     kUserHsFsSwitchPin.configure_pad_control(
-        IOC_PAD_PAD_CTL_PE_SET(1) | // Pull enable
-        IOC_PAD_PAD_CTL_PS_SET(0) | // Pull select - Pull down
-        IOC_PAD_PAD_CTL_HYS_SET(1)  // enable Schmitt trigger
-    );
+        IOC_PAD_PAD_CTL_PE_SET(1) | IOC_PAD_PAD_CTL_PS_SET(0) | IOC_PAD_PAD_CTL_HYS_SET(1));
     kUserHsFsSwitchPin.configure_as_input();
 }
 
@@ -148,6 +142,7 @@ void App::init_user_button_and_switch_pins() {
 namespace librmcs::firmware::led {
 
 void Ws2812::init_pin() {
+    // Leave the unpopulated WS2812 pin undriven.
     board::kWs2812Pin.configure_controller();
     board::kWs2812Pin.configure_as_gpio();
     board::kWs2812Pin.configure_as_input();

@@ -3,12 +3,9 @@
 #include <cstdint>
 #include <iterator>
 
-#include <hpm_common.h> // IWYU pragma: keep
 #include <hpm_gpiom_soc_drv.h>
 #include <hpm_iomux.h>
 #include <hpm_soc.h>
-#include <hpm_soc_irq.h>                                      // IWYU pragma: keep
-#include <hpm_spi_regs.h>                                     // IWYU pragma: keep
 
 #include "core/include/librmcs/spec/rmcs_board_lite/gpio.hpp" // IWYU pragma: export
 #include "firmware/rmcs_board/app/src/gpio/analog_gpio_pin.hpp"

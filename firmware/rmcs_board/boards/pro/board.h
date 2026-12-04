@@ -6,7 +6,6 @@
 #include <hpm_common.h>
 #include <hpm_gpio_regs.h>
 #include <hpm_soc.h>
-#include <hpm_usb_regs.h> // IWYU pragma: keep
 
 #define BOARD_NAME                     "rmcs_board"
 #define BOARD_UF2_SIGNATURE            (0x0A4D5048UL)
