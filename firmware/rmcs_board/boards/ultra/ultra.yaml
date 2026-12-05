@@ -1,15 +1,6 @@
-# Only soc is needed by the RMCS build; the remaining fields feed SDK tooling
-# (OpenOCD/IDE configs and sample capability checks).
+# RMCS sets the app and bootloader flash link limits in CMake.
 board:
     soc: HPM5E31
     device: HPM5E31xGNx
     openocd-soc: hpm5e00
     openocd-probe: jlink
-    on-board-flash:
-      type: qspi-nor-flash
-      size: 1M
-    feature:
-      - board_gpt_pin
-      - board_motor_control
-      - board_wkup_pin
-      - board_clk_ref_pin
