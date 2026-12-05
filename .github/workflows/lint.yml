@@ -47,6 +47,11 @@ jobs:
       - name: Build firmware/rmcs_board
         run: cmake --build firmware/rmcs_board/build
 
+      - name: Configure and build firmware/rmcs_board Lite
+        run: |
+          cmake --preset debug -S firmware/rmcs_board -B firmware/rmcs_board/build-lite -DBOARD=lite
+          cmake --build firmware/rmcs_board/build-lite
+
       - name: Configure firmware/rmcs_board with EtherCAT
         run: >
           cmake --preset debug -S firmware/rmcs_board -B firmware/rmcs_board/build-ecat

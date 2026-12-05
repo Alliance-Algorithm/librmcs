@@ -146,6 +146,7 @@ public:
 
 private:
     static uint32_t init_hardware(SPI_Type* ptr);
+    static uint32_t init_clock(SPI_Type* ptr);
 
     void begin_transfer(SpiModule& module, std::size_t size) {
         module_ = &module;

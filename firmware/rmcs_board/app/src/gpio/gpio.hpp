@@ -31,7 +31,7 @@ public:
 
     Gpio()
         : mchtmr_frequency_hz_(clock_get_frequency(clock_mchtmr0)) {
-        board::init_gpio_pins();
+        init_pins();
     }
 
     void handle_digital_write(uint8_t channel_index, const data::GpioDigitalDataView& data) {
@@ -98,6 +98,8 @@ public:
     }
 
 private:
+    static void init_pins();
+
     enum class ChannelMode : uint8_t {
         kUnconfigured = 0,
         kDigitalOutput = 1,

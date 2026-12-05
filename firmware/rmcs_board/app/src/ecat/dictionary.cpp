@@ -7,14 +7,13 @@ extern "C" {
 #include <esc_coe.h>
 }
 
+#include "board_app.hpp"
 #include "core/src/protocol/ethercat/process_data.hpp"
 
 namespace librmcs::firmware::ecat {
 
-using core::protocol::ethercat::kProductCode;
-using core::protocol::ethercat::kRevision;
+using board::EthercatIdentity;
 using core::protocol::ethercat::kSoftwareVersionIndex;
-using core::protocol::ethercat::kVendorId;
 using core::protocol::ethercat::ProcessData;
 
 extern "C" {
@@ -112,21 +111,21 @@ constexpr _objd kIdentity[] = {
      .bitlength = 32,
      .flags = ATYPE_RO,
      .name = "Vendor ID",
-     .value = kVendorId,
+     .value = EthercatIdentity::kVendorId,
      .data = nullptr},
     {.subindex = 2,
      .datatype = DTYPE_UNSIGNED32,
      .bitlength = 32,
      .flags = ATYPE_RO,
      .name = "Product",
-     .value = kProductCode,
+     .value = EthercatIdentity::kProductCode,
      .data = nullptr},
     {.subindex = 3,
      .datatype = DTYPE_UNSIGNED32,
      .bitlength = 32,
      .flags = ATYPE_RO,
      .name = "Revision",
-     .value = kRevision,
+     .value = EthercatIdentity::kRevision,
      .data = nullptr},
     {.subindex = 4,
      .datatype = DTYPE_UNSIGNED32,

@@ -5,6 +5,7 @@
 #include "core/src/protocol/ethercat/process_data_channel.hpp"
 #include "core/src/protocol/serializer.hpp"
 #include "core/src/utility/immovable.hpp"
+#include "firmware/rmcs_board/app/src/ecat/esc.hpp"
 #include "firmware/rmcs_board/app/src/session.hpp"
 #include "firmware/rmcs_board/app/src/utility/interrupt_safe_buffer.hpp"
 #include "firmware/rmcs_board/app/src/utility/lazy.hpp"
@@ -13,7 +14,6 @@ namespace librmcs::firmware::ecat {
 
 class Slave : private core::utility::Immovable {
 public:
-    void start();
     void poll();
     core::protocol::Serializer& serializer() { return serializer_; }
 
@@ -21,8 +21,11 @@ public:
     void transmit_process_data();
 
 private:
+    bool try_start();
+    bool stop_on_sync_manager_timeout();
     void reset_session();
 
+    Esc esc_;
     core::protocol::ethercat::ProcessDataChannel<2> process_data_;
     utility::InterruptSafeBuffer transmit_buffer_;
     core::protocol::Serializer serializer_{transmit_buffer_};

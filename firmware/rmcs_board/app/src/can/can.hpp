@@ -4,7 +4,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <iterator>
 
 #include <hpm_clock_drv.h>
 #include <hpm_common.h>
@@ -170,6 +169,5 @@ inline constinit Can::Lazy can_array[]{
     Can::Lazy{data::DataId::kCan2, kBoardConfigs[2], &can_msg_buffer[2], sizeof(can_msg_buffer[2])},
     Can::Lazy{data::DataId::kCan3, kBoardConfigs[3], &can_msg_buffer[3], sizeof(can_msg_buffer[3])},
 };
-constexpr size_t kCanCount = std::size(can_array);
 
 } // namespace librmcs::firmware::can

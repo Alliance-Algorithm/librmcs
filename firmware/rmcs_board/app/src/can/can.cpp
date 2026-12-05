@@ -1,34 +1,25 @@
 #include "firmware/rmcs_board/app/src/can/can.hpp"
 
-#include <cstddef>
-
 #include <hpm_interrupt.h>
 
 #include <librmcs/data/datas.hpp>
 
 #include "board_app.hpp"
-#include "core/src/utility/assert.hpp"
 #include "firmware/rmcs_board/app/src/peripherals.hpp"
 
 namespace librmcs::firmware::board {
 
-void can_irq_handler(size_t board_can_index) {
-    core::utility::assert_debug(board_can_index < can::kCanCount);
-
-    can::can_array[board_can_index]->irq_handler();
-}
-
 SDK_DECLARE_EXT_ISR_M(BOARD_CAN0(IRQn_MCAN, ), can0_isr)
-void can0_isr() { can_irq_handler(0); }
+void can0_isr() { can::can_array[0]->irq_handler(); }
 
 SDK_DECLARE_EXT_ISR_M(BOARD_CAN1(IRQn_MCAN, ), can1_isr)
-void can1_isr() { can_irq_handler(1); }
+void can1_isr() { can::can_array[1]->irq_handler(); }
 
 SDK_DECLARE_EXT_ISR_M(BOARD_CAN2(IRQn_MCAN, ), can2_isr)
-void can2_isr() { can_irq_handler(2); }
+void can2_isr() { can::can_array[2]->irq_handler(); }
 
 SDK_DECLARE_EXT_ISR_M(BOARD_CAN3(IRQn_MCAN, ), can3_isr)
-void can3_isr() { can_irq_handler(3); }
+void can3_isr() { can::can_array[3]->irq_handler(); }
 
 } // namespace librmcs::firmware::board
 

@@ -1,15 +1,11 @@
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
 #include <iterator>
 
-#include <hpm_common.h>
 #include <hpm_gpiom_soc_drv.h>
 #include <hpm_iomux.h>
 #include <hpm_soc.h>
-#include <hpm_soc_irq.h>
-#include <hpm_spi_regs.h>
 
 #include "core/include/librmcs/spec/rmcs_board_lite/gpio.hpp" // IWYU pragma: export
 #include "firmware/rmcs_board/app/src/gpio/analog_gpio_pin.hpp"
@@ -28,6 +24,8 @@ namespace spec = librmcs::spec::rmcs_board_lite; // NOLINT(misc-unused-alias-dec
 #define BOARD_UART0(prefix, suffix)     prefix##0##suffix
 #define BOARD_UART1(prefix, suffix)     prefix##2##suffix
 
+inline constexpr bool kRejectInvalidUartConfig = false;
+
 #define BOARD_SPI_BMI088(prefix, suffix) prefix##1##suffix
 
 constexpr GpioPin kBmi088GyroIntPin = make_gpio_pin<gpiom_soc_gpio0, 'B', 12, false>();
@@ -43,12 +41,10 @@ void bmi088_accel_dataready_irq_handler();
 constexpr GpioPin kUserButtonPin = make_gpio_pin<gpiom_soc_gpio0, 'A', 7, false>();
 constexpr GpioPin kUserHsFsSwitchPin = make_gpio_pin<gpiom_soc_gpio0, 'A', 31, false>();
 
-void init_user_button_and_switch_pins();
-
 constexpr AnalogGpioPin kWs2812Pin = {
     make_gpio_pin<gpiom_soc_gpio0, 'A', 6>(), HPM_PWM1_BASE, IOC_PA06_FUNC_CTL_PWM1_P_6, 6};
 
-void init_ws2812_pin();
+#define BOARD_HAS_USER_GPIO 1
 
 inline constexpr AnalogGpioPin kGpioHardwareDescriptors[]{
     make_gpio_pin<gpiom_soc_gpio0, 'Y', 1>(),
@@ -58,7 +54,6 @@ inline constexpr AnalogGpioPin kGpioHardwareDescriptors[]{
 };
 static_assert(board::spec::kGpioDescriptors.size() == std::size(board::kGpioHardwareDescriptors));
 
-void init_gpio_pins();
 void gpio_irq_handler(uint32_t port_index);
 
 } // namespace librmcs::firmware::board

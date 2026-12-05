@@ -4,7 +4,7 @@
 #include <initializer_list>
 
 #include <hpm_clock_drv.h>
-#include <hpm_common.h> // IWYU pragma: keep
+#include <hpm_common.h>
 #include <hpm_gpio_drv.h>
 #include <hpm_interrupt.h>
 #include <hpm_ioc_regs.h>
@@ -18,11 +18,92 @@
 #include <hpm_uart_regs.h>
 
 #include "core/src/utility/assert.hpp"
+#include "firmware/rmcs_board/app/src/app.hpp"
 #include "firmware/rmcs_board/app/src/can/can.hpp"
 #include "firmware/rmcs_board/app/src/spi/spi.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
-#include "rs485.hpp"
+
+#if defined(LIBRMCS_ENABLE_ETHERCAT)
+# include <hpm_gpiom_soc_drv.h>
+# include <hpm_sysctl_drv.h>
+
+# include "firmware/rmcs_board/app/src/ecat/ethercat_hardware.hpp"
+# include "firmware/rmcs_board/app/src/gpio/gpio_pin.hpp"
+
+namespace librmcs::firmware::board {
+namespace {
+
+constexpr ecat::EthercatHardware::PinMux kEthercatPins[]{
+    // PA09 is routed to ECAT0 RX_ER on the Ultra prototype wiring.
+    {.pad = IOC_PAD_PA09,     .function = IOC_PA09_FUNC_CTL_GPIO_A_09},
+    {.pad = IOC_PAD_PA30,     .function = IOC_PA30_FUNC_CTL_ESC0_MDIO},
+    {.pad = IOC_PAD_PA31,      .function = IOC_PA31_FUNC_CTL_ESC0_MDC},
+    {.pad = IOC_PAD_PE01,    .function = IOC_PE01_FUNC_CTL_ESC0_CTR_5},
+    {.pad = IOC_PAD_PE04,    .function = IOC_PE04_FUNC_CTL_ESC0_CTR_2},
+
+    {.pad = IOC_PAD_PA16,  .function = IOC_PA16_FUNC_CTL_ESC0_P0_RXDV},
+    {.pad = IOC_PAD_PA17, .function = IOC_PA17_FUNC_CTL_ESC0_P0_RXD_0},
+    {.pad = IOC_PAD_PA18, .function = IOC_PA18_FUNC_CTL_ESC0_P0_RXD_1},
+    {.pad = IOC_PAD_PA19, .function = IOC_PA19_FUNC_CTL_ESC0_P0_RXD_2},
+    {.pad = IOC_PAD_PA20, .function = IOC_PA20_FUNC_CTL_ESC0_P0_RXD_3},
+    {.pad = IOC_PAD_PA21,  .function = IOC_PA21_FUNC_CTL_ESC0_P0_RXCK},
+    {.pad = IOC_PAD_PA24,  .function = IOC_PA24_FUNC_CTL_ESC0_P0_TXCK},
+    {.pad = IOC_PAD_PA25, .function = IOC_PA25_FUNC_CTL_ESC0_P0_TXD_0},
+    {.pad = IOC_PAD_PA26, .function = IOC_PA26_FUNC_CTL_ESC0_P0_TXD_1},
+    {.pad = IOC_PAD_PA27, .function = IOC_PA27_FUNC_CTL_ESC0_P0_TXD_2},
+    {.pad = IOC_PAD_PA28, .function = IOC_PA28_FUNC_CTL_ESC0_P0_TXD_3},
+    {.pad = IOC_PAD_PA29,  .function = IOC_PA29_FUNC_CTL_ESC0_P0_TXEN},
+
+    {.pad = IOC_PAD_PF02,  .function = IOC_PF02_FUNC_CTL_ESC0_P1_TXCK},
+    {.pad = IOC_PAD_PF03, .function = IOC_PF03_FUNC_CTL_ESC0_P1_TXD_0},
+    {.pad = IOC_PAD_PF04, .function = IOC_PF04_FUNC_CTL_ESC0_P1_TXD_1},
+    {.pad = IOC_PAD_PF05, .function = IOC_PF05_FUNC_CTL_ESC0_P1_TXD_2},
+    {.pad = IOC_PAD_PF06, .function = IOC_PF06_FUNC_CTL_ESC0_P1_TXD_3},
+    {.pad = IOC_PAD_PF07,  .function = IOC_PF07_FUNC_CTL_ESC0_P1_TXEN},
+    {.pad = IOC_PAD_PF08,  .function = IOC_PF08_FUNC_CTL_ESC0_P1_RXDV},
+    {.pad = IOC_PAD_PF09, .function = IOC_PF09_FUNC_CTL_ESC0_P1_RXD_0},
+    {.pad = IOC_PAD_PF10, .function = IOC_PF10_FUNC_CTL_ESC0_P1_RXD_1},
+    {.pad = IOC_PAD_PF11, .function = IOC_PF11_FUNC_CTL_ESC0_P1_RXD_2},
+    {.pad = IOC_PAD_PF12, .function = IOC_PF12_FUNC_CTL_ESC0_P1_RXD_3},
+    {.pad = IOC_PAD_PF13,  .function = IOC_PF13_FUNC_CTL_ESC0_P1_RXCK},
+    {.pad = IOC_PAD_PF14,  .function = IOC_PF14_FUNC_CTL_ESC0_P1_RXER},
+};
+
+constexpr ecat::EthercatHardware::ReferenceClock kEthercatReferenceClock{
+    .pin = {.pad = IOC_PAD_PA23, .function = IOC_PA23_FUNC_CTL_GPTMR2_COMP_0},
+    .timer_base = HPM_GPTMR2_BASE,
+    .channel = 0,
+    .resource = sysctl_resource_gptmr2,
+    .node = clock_node_gptmr2,
+    .clock = clock_gptmr2,
+};
+
+} // namespace
+
+constinit const ecat::EthercatHardware::Config kEthercatHardwareConfig{
+    .pins = kEthercatPins,
+    .reference_clock = kEthercatReferenceClock,
+    .phy_reset = make_gpio_pin<gpiom_soc_gpio0, 'E', 0, false>(),
+    // LED1 is strapped low, so its asserted level is high. The ESC expects nMII_LINK.
+    .port0_link = {.control = 5, .invert = true},
+    .port1_link = {.control = 2, .invert = true},
+    .phy_address_offset = kEthercatPhyConfig.port0_address,
+};
+
+} // namespace librmcs::firmware::board
+#endif
+
+namespace librmcs::firmware {
+
+void App::init_user_button_and_switch_pins() {
+    board::kModeSwitchPin.configure_controller();
+    board::kModeSwitchPin.configure_as_input();
+    board::kModeSwitchPin.configure_ioc_function();
+    board::kModeSwitchPin.configure_pad_control(IOC_PAD_PAD_CTL_HYS_SET(1));
+}
+
+} // namespace librmcs::firmware
 
 namespace librmcs::firmware::can {
 
@@ -172,9 +253,9 @@ SDK_DECLARE_EXT_ISR_M(BOARD_UART_DBUS(IRQn_UART, ), uart_dbus_isr)
 void uart_dbus_isr() { uart_dbus->irq_handler(); }
 
 SDK_DECLARE_EXT_ISR_M(BOARD_RS4850(IRQn_UART, ), rs4850_isr)
-void rs4850_isr() { rs485::ports[0]->irq_handler(); }
+void rs4850_isr() { rs4850->irq_handler(); }
 
 SDK_DECLARE_EXT_ISR_M(BOARD_RS4851(IRQn_UART, ), rs4851_isr)
-void rs4851_isr() { rs485::ports[1]->irq_handler(); }
+void rs4851_isr() { rs4851->irq_handler(); }
 
 } // namespace librmcs::firmware::board

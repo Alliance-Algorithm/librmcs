@@ -3,7 +3,6 @@
 #include <stdint.h>
 
 #include <hpm_clock_drv.h>
-#include <hpm_common.h>
 #include <hpm_gpio_drv.h>
 #include <hpm_gpio_regs.h>
 #include <hpm_gpiom_drv.h>
@@ -11,13 +10,17 @@
 #include <hpm_gpiom_soc_drv.h>
 #include <hpm_ioc_regs.h>
 #include <hpm_iomux.h>
-#include <hpm_l1c_drv.h>
 #include <hpm_pllctlv2_drv.h>
-#include <hpm_pmp_drv.h>
 #include <hpm_soc.h>
 #include <hpm_soc_feature.h>
 #include <hpm_sysctl_drv.h>
 #include <hpm_usb_drv.h>
+
+#if defined(FLASH_UF2) && FLASH_UF2
+# include <hpm_common.h>
+# include <hpm_l1c_drv.h>
+# include <hpm_pmp_drv.h>
+#endif
 
 #if defined(FLASH_XIP) && FLASH_XIP
 __attribute__((section(".nor_cfg_option"), used)) const uint32_t kOption[] = {

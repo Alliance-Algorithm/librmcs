@@ -23,24 +23,29 @@ extern uint8_t rxpdo[ProcessData::kSize];
 extern uint8_t txpdo[ProcessData::kSize];
 }
 
-void Slave::start() {
-    if (!Esc::start())
-        return; // USB DFU remains available on boards without a usable PHY.
+bool Slave::try_start() {
+    if (!esc_.poll_startup())
+        return false;
 
     esc_cfg_t config{};
     config.esc_hw_eep_handler = Esc::service_eeprom;
     config.safeoutput_override = [] { slave->reset_session(); };
     ecat_slv_init(&config);
-    ready_ = true;
+    if (stop_on_sync_manager_timeout())
+        return false;
+    esc_.enable_links();
+    return true;
 }
 
 void Slave::poll() {
-    if (!ready_)
+    if (!ready_) {
+        ready_ = try_start();
         return;
+    }
 
     const auto previous_state = ESCvar.ALstatus;
     ecat_slv_poll();
-    const bool operational = ESCvar.ALstatus == ESCop;
+    const bool operational = !Esc::sync_manager_timed_out() && ESCvar.ALstatus == ESCop;
     const auto now = timer::Timer::timestamp_quarter_us();
     if (operational && !was_operational_)
         last_outputs_quarter_us_ = now;
@@ -49,6 +54,8 @@ void Slave::poll() {
     constexpr uint32_t pd_timeout_quarter_us = 100'000 * 4;
     if (operational && now - last_outputs_quarter_us_ >= pd_timeout_quarter_us)
         ESC_ALstatusgotoerror(ESCsafeop | ESCerror, ALERR_WATCHDOG);
+    if (stop_on_sync_manager_timeout())
+        return;
     was_operational_ = ESCvar.ALstatus == ESCop;
 
     const bool new_outputs = (ESCvar.ALevent & ESCREG_ALEVENT_SM2) != 0;
@@ -57,6 +64,15 @@ void Slave::poll() {
     DIG_process(DIG_PROCESS_OUTPUTS_FLAG);
     if (new_outputs || ESCvar.ALstatus != previous_state)
         DIG_process(DIG_PROCESS_INPUTS_FLAG);
+}
+
+bool Slave::stop_on_sync_manager_timeout() {
+    if (!esc_.stop_on_sync_manager_timeout())
+        return false;
+
+    reset_session();
+    ready_ = false;
+    return true;
 }
 
 void Slave::receive_process_data() {
