@@ -52,9 +52,8 @@ else()
 endif()
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-option(LIBRMCS_ENABLE_ETHERCAT "Build the Linux EtherCAT transport" OFF)
-if(LIBRMCS_ENABLE_ETHERCAT AND NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
-    message(FATAL_ERROR "EtherCAT transport is supported only on Linux")
+if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    message(FATAL_ERROR "librmcs host SDK is supported only on Linux")
 endif()
 
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>DLL")
@@ -66,7 +65,6 @@ file(GLOB_RECURSE PROJECT_SOURCE CONFIGURE_DEPENDS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c
 )
-list(FILTER PROJECT_SOURCE EXCLUDE REGEX "/transport/ethercat/")
 
 option(BUILD_STATIC_LIBRMCS "Build static librmcs" ON)
 if(BUILD_STATIC_LIBRMCS)
@@ -92,16 +90,8 @@ target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..
 target_include_directories(${PROJECT_NAME} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../host/include)
 target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
-if(LIBRMCS_ENABLE_ETHERCAT)
-    include(cmake/soem.cmake)
-    target_sources(${PROJECT_NAME} PRIVATE
-        src/transport/ethercat/ethercat.cpp
-        src/transport/ethercat/master.cpp
-    )
-    target_link_libraries(${PROJECT_NAME} PRIVATE librmcs_soem)
-else()
-    target_sources(${PROJECT_NAME} PRIVATE src/transport/ethercat/disabled.cpp)
-endif()
+include(cmake/soem.cmake)
+target_link_libraries(${PROJECT_NAME} PRIVATE librmcs_soem)
 
 # Force optimization in debug mode
 if(MSVC)
