@@ -89,7 +89,7 @@ StartupStatus Jl1111::poll_phy_config(uint8_t address) {
     constexpr uint16_t led_function_page = 7;
     constexpr uint16_t led1_link_only = 0;
     constexpr uint8_t advertise_register = 4;
-    constexpr uint16_t advertise_100base_tx_full_duplex = 0x0101;
+    constexpr uint16_t advertise_100base_tx = 0x0181;
     constexpr uint8_t control_register = 0;
     constexpr uint16_t restart_auto_negotiation = 0x1200;
 
@@ -104,7 +104,7 @@ StartupStatus Jl1111::poll_phy_config(uint8_t address) {
         break;
     }
     case PhyPhase::kAdvertise:
-        switch (mdio_.poll_write(address, advertise_register, advertise_100base_tx_full_duplex)) {
+        switch (mdio_.poll_write(address, advertise_register, advertise_100base_tx)) {
         case Mdio::Status::kPending: return StartupStatus::kPending;
         case Mdio::Status::kReady: phy_phase_ = PhyPhase::kAutoNegotiate; break;
         case Mdio::Status::kNoResponse:
