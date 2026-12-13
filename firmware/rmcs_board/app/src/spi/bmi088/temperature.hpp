@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 
 #include <hpm_clock_drv.h>
 #include <hpm_gptmr_drv.h>
@@ -56,6 +57,13 @@ public:
         probe_pending_ = true;
     }
 
+#ifdef BOARD_ENABLE_IMU_HEATER
+    std::optional<data::ImuTemperatureDataView> latest_sample() const {
+        const utility::InterruptLockGuard guard;
+        return latest_sample_;
+    }
+#endif
+
     bool service_pending_read() {
         const utility::InterruptLockGuard guard;
         if (!probe_pending_)
@@ -88,8 +96,15 @@ private:
         }
 
         core::utility::assert_debug(!size || has_active_probe_launch_timestamp);
-        if (size && has_active_probe_launch_timestamp) [[likely]] {
+        if (size == kTemperatureReadSizeBytes + AccelerometerTraits::kDummyBytes
+            && has_active_probe_launch_timestamp) [[likely]] {
             const uint16_t raw_temperature = parse_raw_temperature(spi_.rx_buffer, size);
+#ifdef BOARD_ENABLE_IMU_HEATER
+            latest_sample_ = data::ImuTemperatureDataView{
+                .raw_register_value = raw_temperature,
+                .timestamp_quarter_us = active_probe_launch_timestamp_quarter_us,
+            };
+#endif
             handle_uplink(
                 Peripherals::uplink_serializer(), raw_temperature,
                 active_probe_launch_timestamp_quarter_us);
@@ -169,6 +184,9 @@ private:
     bool has_last_observation_ = false;
     std::atomic<bool> has_active_probe_launch_timestamp_{false};
     bool has_last_report_ = false;
+#ifdef BOARD_ENABLE_IMU_HEATER
+    std::optional<data::ImuTemperatureDataView> latest_sample_;
+#endif
 };
 
 inline Temperature::Lazy temperature(&spi::spi_bmi088, board::kBmi088AccelChipSelectPin);

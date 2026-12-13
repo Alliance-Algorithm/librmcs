@@ -52,6 +52,10 @@ void spi_bmi088_irq_handler();
 void bmi088_gyro_dataready_irq_handler();
 void bmi088_accel_dataready_irq_handler();
 
+inline constexpr GpioPin kImuHeaterPin = make_gpio_pin<gpiom_soc_gpio0, 'C', 2>();
+inline constexpr uint32_t kImuHeaterPwmFunction = IOC_PC02_FUNC_CTL_GPTMR1_COMP_1;
+inline constexpr uint8_t kImuHeaterTimerChannel = 1;
+
 inline constexpr auto kModeSwitchPin = make_gpio_pin<gpiom_soc_gpio0, 'F', 17, false>();
 #if defined(LIBRMCS_ENABLE_ETHERCAT)
 using EthercatPhy = ecat::Jl1111;
