@@ -5,6 +5,9 @@
 #include <librmcs/data/datas.hpp>
 
 #include "board_app.hpp"
+#ifdef BOARD_ENABLE_IMU_HEATER
+# include "firmware/rmcs_board/app/src/spi/bmi088/imu_heater.hpp"
+#endif
 #include "firmware/rmcs_board/app/src/can/can.hpp"
 #ifdef BOARD_HAS_USER_GPIO
 # include <librmcs/spec/gpio.hpp>
@@ -36,6 +39,9 @@ void Peripherals::init() {
     spi::bmi088::accelerometer.init();
     spi::bmi088::gyroscope.init();
     spi::bmi088::temperature.init();
+#ifdef BOARD_ENABLE_IMU_HEATER
+    board::imu_heater.init();
+#endif
 
 #ifdef BOARD_RS4850
     board::rs4850.init();
@@ -56,6 +62,9 @@ void Peripherals::poll() {
 #endif
 #ifdef BOARD_HAS_USER_GPIO
     gpio::gpio->poll_periodic_input_samples();
+#endif
+#ifdef BOARD_ENABLE_IMU_HEATER
+    board::imu_heater->poll();
 #endif
 }
 
