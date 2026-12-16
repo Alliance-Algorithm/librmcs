@@ -5,6 +5,7 @@
 
 #include <hpm_common.h>
 
+#define BOARD_HAS_RTL8211E             1
 #define BOARD_NAME                     "RMCS_Slave_Ultra"
 #define BOARD_UF2_SIGNATURE            (0x0A4D5048UL)
 #define BOARD_FLASH_BASE_ADDRESS       (0x80000000UL)

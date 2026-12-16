@@ -9,6 +9,9 @@
 # include "firmware/rmcs_board/app/src/ecat/slave.hpp"
 #endif
 #include "board_app.hpp"
+#if defined(BOARD_HAS_RTL8211E)
+# include "rtl8211e.hpp"
+#endif
 #include "firmware/rmcs_board/app/src/buzzer/status_buzzer.hpp"
 #include "firmware/rmcs_board/app/src/led/led.hpp"
 #include "firmware/rmcs_board/app/src/peripherals.hpp"
@@ -37,6 +40,9 @@ App::App() {
     led::led.init();
     buzzer::StatusBuzzer::init();
     timer::timer.init();
+#if defined(BOARD_HAS_RTL8211E)
+    board::rtl8211e.init();
+#endif
 
 #if defined(LIBRMCS_ENABLE_ETHERCAT)
     init_user_button_and_switch_pins();
@@ -73,6 +79,9 @@ App::App() {
 #endif
 
         Peripherals::poll();
+#if defined(BOARD_HAS_RTL8211E)
+        board::rtl8211e.poll();
+#endif
         watchdog::watchdog->feed();
     }
 }
