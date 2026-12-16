@@ -98,6 +98,7 @@ public:
     bool try_transmit(std::unique_ptr<TransportBuffer> buffer, size_t size) noexcept override {
         verify_buffer(buffer.get());
         core::utility::assert_always(size != 0 && size <= buffer->data().size());
+        const uint64_t enqueue_ns = steady_ns();
         const std::scoped_lock lock{buffer_mutex_};
         if (!connected()) {
             recycle_buffer(std::move(buffer));
@@ -105,9 +106,15 @@ public:
         }
         if (buffer.get() == session_buffer_) {
             core::utility::assert_always(!pending_session_.buffer);
-            pending_session_ = {.buffer = std::move(buffer), .size = size};
+            pending_session_ = {
+                .buffer = std::move(buffer),
+                .size = size,
+                .enqueue_ns = enqueue_ns,
+                .is_session = true,
+            };
         } else {
-            core::utility::assert_always(pending_.emplace_back(std::move(buffer), size));
+            core::utility::assert_always(
+                pending_.emplace_back(std::move(buffer), size, enqueue_ns, false));
         }
         return true;
     }
@@ -122,6 +129,12 @@ public:
         core::utility::assert_always(callback && !receiving_.load(std::memory_order_relaxed));
         callback_ = std::move(callback);
         receiving_.store(true, std::memory_order_release);
+    }
+
+    void set_ethercat_host_diag_callback(
+        std::function<void(const data::EthercatHostDiagEvent&)> callback) override {
+        const std::scoped_lock lock{diag_callback_mutex_};
+        host_diag_callback_ = std::move(callback);
     }
 
 private:
@@ -167,9 +180,24 @@ private:
         mutable std::array<std::byte, core::protocol::kProtocolBufferSize> data_{};
     };
 
+    static uint64_t steady_ns() noexcept {
+        return static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch())
+                .count());
+    }
+
     struct Transfer {
         std::unique_ptr<TransportBuffer> buffer;
-        size_t size;
+        size_t size = 0;
+        uint64_t enqueue_ns = 0;
+        bool is_session = false;
+    };
+
+    struct SentCycleMeta {
+        uint32_t tx_seq = 0;
+        uint64_t tx_enqueue_ns = 0;
+        uint64_t send_start_ns = 0;
+        uint8_t coalesced = 0;
     };
 
     void verify_buffer(const TransportBuffer* buffer) const {
@@ -202,34 +230,56 @@ private:
         }
 
         // Coalesce at most one additional compatible transfer per PDO to drain backlog safely.
+        uint64_t effective_enqueue_ns = primary.is_session ? 0 : primary.enqueue_ns;
+        bool coalesced = false;
         if (const auto* next = pending_.peek_front();
             next && next->size <= primary.buffer->data().size() - primary.size) {
-            pending_.pop_front([this, &primary](Transfer data) noexcept {
+            pending_.pop_front([this, &primary, &effective_enqueue_ns,
+                                &coalesced](Transfer data) noexcept {
                 const auto destination = primary.buffer->data().subspan(primary.size, data.size);
                 std::ranges::copy(data.buffer->data().first(data.size), destination.begin());
                 primary.size += data.size;
+                if (effective_enqueue_ns == 0 && !data.is_session)
+                    effective_enqueue_ns = data.enqueue_ns;
+                else if (!primary.is_session && !data.is_session)
+                    coalesced = true;
                 recycle_buffer(std::move(data.buffer));
             });
         }
 
         core::utility::assert_always(
             process_data_.enqueue(primary.buffer->data().first(primary.size)));
+        const uint32_t assigned_seq = process_data_.last_enqueued_sequence();
+        seq_enqueue_ns_[assigned_seq & kSeqMetaMask] = effective_enqueue_ns;
+        seq_coalesced_[assigned_seq & kSeqMetaMask] = coalesced ? 1U : 0U;
         recycle_buffer(std::move(primary.buffer));
     }
 
-    bool process_input(std::span<const std::byte> input) {
+    struct InputProcessSummary {
+        bool valid = false;
+        bool rx_fresh = false;
+        uint32_t rx_seq = 0;
+        uint32_t rx_ack = 0;
+    };
+
+    InputProcessSummary process_input(std::span<const std::byte> input) {
+        InputProcessSummary summary{};
         const auto frame = ProcessData::decode(input);
         if (!frame)
-            return false;
+            return summary;
         const auto received = [&] {
             const std::scoped_lock lock{process_data_mutex_};
             return process_data_.receive(*frame);
         }();
         if (!received)
-            return false;
+            return summary;
+        summary.valid = true;
+        summary.rx_seq = frame->sequence;
+        summary.rx_ack = frame->acknowledgement;
+        summary.rx_fresh = !received->empty();
         if (!received->empty() && receiving_.load(std::memory_order_acquire))
             callback_(*received);
-        return true;
+        return summary;
     }
 
     void send_cycles(const std::stop_token& stop_token) {
@@ -242,13 +292,37 @@ private:
             if (stop_token.stop_requested() || !connected())
                 return;
 
+            uint32_t written_tx_seq = last_written_tx_seq_;
+            uint64_t written_enqueue_ns = last_written_enqueue_ns_;
+            uint8_t written_coalesced = last_written_coalesced_;
             {
                 // Do not block a transmit tick on receive-side acknowledgement processing.
                 const std::unique_lock lock{process_data_mutex_, std::try_to_lock};
                 if (lock.owns_lock()) {
                     load_output();
-                    process_data_.write(master_.outputs());
+                    written_tx_seq = process_data_.write(master_.outputs());
+                    if (written_tx_seq != 0) {
+                        written_enqueue_ns = seq_enqueue_ns_[written_tx_seq & kSeqMetaMask];
+                        written_coalesced = seq_coalesced_[written_tx_seq & kSeqMetaMask];
+                    } else {
+                        written_enqueue_ns = 0;
+                        written_coalesced = 0;
+                    }
+                    last_written_tx_seq_ = written_tx_seq;
+                    last_written_enqueue_ns_ = written_enqueue_ns;
+                    last_written_coalesced_ = written_coalesced;
                 }
+            }
+            const uint8_t cyclic_index = master_.next_cyclic_index();
+            const uint64_t send_start_ns = steady_ns();
+            {
+                const std::scoped_lock lock{sent_meta_mutex_};
+                sent_cycles_[cyclic_index] = SentCycleMeta{
+                    .tx_seq = written_tx_seq,
+                    .tx_enqueue_ns = written_enqueue_ns,
+                    .send_start_ns = send_start_ns,
+                    .coalesced = written_coalesced,
+                };
             }
             // The input PDO carries the latest published data, including cumulative ACKs.
             master_.send_cycle();
@@ -260,13 +334,18 @@ private:
         auto last_response = Clock::now();
         std::optional<uint8_t> output_index;
         int output_wkc = 0;
+        uint64_t output_recv_ns = 0;
         int wkc = Master::kNoFrame;
         while (!stop_token.stop_requested() && connected()) {
             const auto reply = master_.receive_cycle();
             const auto now = Clock::now();
+            const uint64_t now_ns = static_cast<uint64_t>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now.time_since_epoch())
+                    .count());
             if (reply && reply->input.empty()) {
                 output_index = reply->index;
                 output_wkc = reply->wkc;
+                output_recv_ns = now_ns;
             } else if (reply) {
                 if (reply->al_status && !reply->al_status->is_operational()) {
                     logging::get_logger().warn(
@@ -277,9 +356,48 @@ private:
                 const bool paired = output_index == reply->index;
                 output_index.reset();
                 wkc = reply->wkc + (paired ? output_wkc : 0);
-                if (paired && output_wkc == Master::kOutputWkc && reply->wkc == Master::kInputWkc
-                    && process_input(reply->input))
-                    last_response = now;
+                InputProcessSummary summary{};
+                if (paired && output_wkc == Master::kOutputWkc && reply->wkc == Master::kInputWkc) {
+                    summary = process_input(reply->input);
+                    if (summary.valid)
+                        last_response = now;
+                }
+                const uint64_t dispatch_end_ns = steady_ns();
+                if (paired) {
+                    SentCycleMeta meta{};
+                    {
+                        const std::scoped_lock lock{sent_meta_mutex_};
+                        meta = sent_cycles_[reply->index];
+                    }
+                    std::function<void(const data::EthercatHostDiagEvent&)> diag_cb;
+                    {
+                        const std::scoped_lock lock{diag_callback_mutex_};
+                        diag_cb = host_diag_callback_;
+                    }
+                    if (diag_cb) {
+                        uint8_t flags = 0;
+                        if (meta.tx_seq != 0)
+                            flags |= 1U << 0;
+                        if (summary.rx_fresh)
+                            flags |= 1U << 1;
+                        if (meta.coalesced != 0)
+                            flags |= 1U << 2;
+                        diag_cb(data::EthercatHostDiagEvent{
+                            .cyclic_index = reply->index,
+                            .output_wkc = static_cast<uint8_t>(std::clamp(output_wkc, 0, 255)),
+                            .input_wkc = static_cast<uint8_t>(std::clamp(reply->wkc, 0, 255)),
+                            .flags = flags,
+                            .tx_seq = meta.tx_seq,
+                            .rx_seq = summary.rx_seq,
+                            .rx_ack = summary.rx_ack,
+                            .tx_enqueue_ns = meta.tx_enqueue_ns,
+                            .send_start_ns = meta.send_start_ns,
+                            .output_recv_ns = output_recv_ns,
+                            .input_recv_ns = now_ns,
+                            .dispatch_end_ns = dispatch_end_ns,
+                        });
+                    }
+                }
             } else {
                 wkc = Master::kNoFrame;
             }
@@ -311,8 +429,19 @@ private:
     }
 
     static constexpr size_t kBufferCount = 16;
+    static constexpr size_t kSeqMetaSize = 64;
+    static constexpr size_t kSeqMetaMask = kSeqMetaSize - 1;
     Master master_;
     ProcessDataChannel<2> process_data_;
+    std::array<uint64_t, kSeqMetaSize> seq_enqueue_ns_{};
+    std::array<uint8_t, kSeqMetaSize> seq_coalesced_{};
+    uint32_t last_written_tx_seq_ = 0;
+    uint64_t last_written_enqueue_ns_ = 0;
+    uint8_t last_written_coalesced_ = 0;
+    std::mutex sent_meta_mutex_;
+    std::array<SentCycleMeta, 256> sent_cycles_{};
+    std::mutex diag_callback_mutex_;
+    std::function<void(const data::EthercatHostDiagEvent&)> host_diag_callback_;
     std::mutex process_data_mutex_;
     std::atomic<bool> connected_{false};
     std::atomic<bool> receiving_{false};

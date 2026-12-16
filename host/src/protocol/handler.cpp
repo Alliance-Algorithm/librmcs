@@ -44,6 +44,10 @@ public:
         , expected_session_nonce_(generate_session_nonce())
         , transport_(std::move(transport))
         , stop_on_disconnect_(stop_on_disconnect) {
+        transport_->set_ethercat_host_diag_callback(
+            [this](const data::EthercatHostDiagEvent& event) {
+                callback_.ethercat_host_diag_callback(event);
+            });
         transport_->receive([this](std::span<const std::byte> buffer) {
             // Operating system automatically assembles the packet
             deserializer_.feed(buffer);
@@ -171,6 +175,12 @@ public:
         if (!session_established())
             return;
         callback_.temperature_receive_callback(data);
+    }
+
+    void latency_diag_deserialized_callback(const data::LatencyDiagEventView& data) override {
+        if (!session_established())
+            return;
+        callback_.latency_diag_receive_callback(data);
     }
 
     void session_control_deserialized_callback(const data::SessionControlView& data) override {

@@ -15,6 +15,8 @@ public:
     static void init();
     static void poll();
     static core::protocol::Serializer& uplink_serializer();
+    static bool latency_diag_enabled();
+    static uint32_t active_ecat_rx_seq();
 
     static bool write_can(data::DataId id, const data::CanDataView& data);
     static bool write_uart(data::DataId id, const data::UartDataView& data);

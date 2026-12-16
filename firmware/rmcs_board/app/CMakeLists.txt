@@ -58,6 +58,12 @@ endif()
 
 sdk_compile_definitions(-DLIBRMCS_PROJECT_VERSION_STRING="${LIBRMCS_PROJECT_VERSION}")
 sdk_compile_definitions(-DLIBRMCS_DEBUG_ASSERTS=${LIBRMCS_DEBUG_ASSERTS})
+option(LIBRMCS_ENABLE_LATENCY_DIAG "Emit 4 MHz MTIME latency diagnostics over EtherCAT uplink" ON)
+if(LIBRMCS_ENABLE_LATENCY_DIAG)
+    sdk_compile_definitions(-DLIBRMCS_ENABLE_LATENCY_DIAG=1)
+else()
+    sdk_compile_definitions(-DLIBRMCS_ENABLE_LATENCY_DIAG=0)
+endif()
 sdk_compile_definitions(-DCFG_TUSB_MCU=OPT_MCU_HPM)
 sdk_compile_definitions(-DUSB_HOST_MCU_CORE=HPM_CORE0)
 

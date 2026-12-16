@@ -366,6 +366,34 @@ public:
         return SerializeResult::kSuccess;
     }
 
+    SerializeResult write_latency_diag(const data::LatencyDiagEventView& view) noexcept {
+        const std::size_t required = required_latency_diag_size();
+
+        auto dst = buffer_.allocate(required);
+        LIBRMCS_VERIFY_LIKELY(!dst.empty(), SerializeResult::kBadAlloc);
+        utility::assert_debug(dst.size() == required);
+        std::byte* cursor = dst.data();
+
+        write_field_header(cursor, FieldId::kLatencyDiag);
+
+        auto header = LatencyDiagHeader::Ref(cursor);
+        cursor += sizeof(LatencyDiagHeader);
+        header.set<LatencyDiagHeader::Kind>(view.kind);
+
+        auto payload = LatencyDiagPayload::Ref(cursor);
+        cursor += sizeof(LatencyDiagPayload);
+        payload.set<LatencyDiagPayload::Bus>(view.bus);
+        payload.set<LatencyDiagPayload::CanId>(view.can_id);
+        payload.set<LatencyDiagPayload::BoardQus>(view.board_qus);
+        payload.set<LatencyDiagPayload::Aux0>(view.aux0);
+        payload.set<LatencyDiagPayload::Aux1>(view.aux1);
+        payload.set<LatencyDiagPayload::Aux2>(view.aux2);
+        payload.set<LatencyDiagPayload::Aux3>(view.aux3);
+
+        utility::assert_debug(cursor == dst.data() + dst.size());
+        return SerializeResult::kSuccess;
+    }
+
 private:
     static constexpr bool use_extended_field_header(FieldId field_id) {
         utility::assert_debug(field_id != FieldId::kExtend);
@@ -497,6 +525,14 @@ private:
     static constexpr std::size_t required_session_size() {
         constexpr std::size_t total = required_field_header_size(FieldId::kSession)
                                     + sizeof(SessionHeader) - sizeof(FieldHeader);
+        utility::assert_debug(total <= kProtocolBufferSize);
+        return total;
+    }
+
+    static constexpr std::size_t required_latency_diag_size() {
+        constexpr std::size_t total = required_field_header_size(FieldId::kLatencyDiag)
+                                    + sizeof(LatencyDiagHeader) - sizeof(FieldHeader)
+                                    + sizeof(LatencyDiagPayload);
         utility::assert_debug(total <= kProtocolBufferSize);
         return total;
     }

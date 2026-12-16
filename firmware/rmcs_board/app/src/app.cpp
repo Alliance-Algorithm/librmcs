@@ -85,4 +85,22 @@ core::protocol::Serializer& Peripherals::uplink_serializer() {
     return usb::vendor->serializer();
 }
 
+bool Peripherals::latency_diag_enabled() {
+#if defined(LIBRMCS_ENABLE_ETHERCAT) && defined(LIBRMCS_ENABLE_LATENCY_DIAG) \
+    && LIBRMCS_ENABLE_LATENCY_DIAG
+    if (const auto* slave = ecat::slave.try_get())
+        return slave->session_established();
+#endif
+    return false;
+}
+
+uint32_t Peripherals::active_ecat_rx_seq() {
+#if defined(LIBRMCS_ENABLE_ETHERCAT) && defined(LIBRMCS_ENABLE_LATENCY_DIAG) \
+    && LIBRMCS_ENABLE_LATENCY_DIAG
+    if (const auto* slave = ecat::slave.try_get())
+        return slave->active_rx_seq();
+#endif
+    return 0;
+}
+
 } // namespace librmcs::firmware

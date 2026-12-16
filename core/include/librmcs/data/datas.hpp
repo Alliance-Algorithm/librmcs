@@ -52,6 +52,8 @@ enum class DataId : uint8_t {
     kRs4851 = 31,
     kRs4850Config = 32,
     kRs4851Config = 33,
+
+    kLatencyDiag = 34,
 };
 
 enum class SessionType : uint8_t {
@@ -136,6 +138,38 @@ struct ImuTemperatureDataView {
     uint32_t timestamp_quarter_us;
 };
 
+enum class LatencyDiagKind : uint8_t {
+    kEcatCycle = 0,
+    kCanTx = 1,
+    kCanRx = 2,
+};
+
+struct LatencyDiagEventView {
+    LatencyDiagKind kind = LatencyDiagKind::kEcatCycle;
+    uint8_t bus = 0;
+    uint16_t can_id = 0;
+    uint32_t board_qus = 0;
+    uint32_t aux0 = 0;
+    uint32_t aux1 = 0;
+    uint32_t aux2 = 0;
+    uint32_t aux3 = 0;
+};
+
+struct EthercatHostDiagEvent {
+    uint8_t cyclic_index = 0;
+    uint8_t output_wkc = 0;
+    uint8_t input_wkc = 0;
+    uint8_t flags = 0; // bit0: tx_seq!=0, bit1: rx_fresh, bit2: coalesced_tx
+    uint32_t tx_seq = 0;
+    uint32_t rx_seq = 0;
+    uint32_t rx_ack = 0;
+    uint64_t tx_enqueue_ns = 0;
+    uint64_t send_start_ns = 0;
+    uint64_t output_recv_ns = 0;
+    uint64_t input_recv_ns = 0;
+    uint64_t dispatch_end_ns = 0;
+};
+
 /**
  * @brief Interface for consuming deserialized uplink data.
  *
@@ -172,6 +206,9 @@ public:
     virtual void accelerometer_receive_callback(const ImuAccelerometerDataView& data) = 0;
     virtual void gyroscope_receive_callback(const ImuGyroscopeDataView& data) = 0;
     virtual void temperature_receive_callback(const ImuTemperatureDataView& data) = 0;
+
+    virtual void latency_diag_receive_callback(const LatencyDiagEventView&) {}
+    virtual void ethercat_host_diag_callback(const EthercatHostDiagEvent&) {}
 };
 
 } // namespace librmcs::data

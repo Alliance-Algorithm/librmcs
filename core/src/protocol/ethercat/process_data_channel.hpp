@@ -28,6 +28,7 @@ public:
 
     uint32_t epoch() const { return epoch_; }
     bool busy() const { return pending_count_ == transmit_window; }
+    uint32_t last_enqueued_sequence() const { return transmitted_; }
 
     bool enqueue(std::span<const std::byte> payload) {
         if (epoch_ == 0 || busy() || payload.empty() || payload.size() > kProtocolBufferSize)
@@ -57,7 +58,7 @@ public:
         return frame.payload;
     }
 
-    void write(ProcessData::Output bytes) {
+    uint32_t write(ProcessData::Output bytes) {
         ProcessData::Frame frame{
             .epoch = epoch_, .sequence = 0, .acknowledgement = received_, .payload = {}};
         if (pending_count_ != 0) {
@@ -69,6 +70,7 @@ public:
             frame.payload = std::span{packet.bytes}.first(packet.size);
         }
         ProcessData::encode(bytes, frame);
+        return frame.sequence;
     }
 
 private:

@@ -46,6 +46,7 @@ public:
     void close() noexcept;
 
     core::protocol::ethercat::ProcessData::Output outputs();
+    uint8_t next_cyclic_index() const noexcept { return next_cyclic_index_; }
     void send_cycle();
     // The returned input span is valid until the next receive.
     std::optional<CycleReply> receive_cycle();

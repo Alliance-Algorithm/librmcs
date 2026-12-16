@@ -41,6 +41,8 @@ public:
             using ImuAccelerometer = data::ImuAccelerometerDataView;
             using ImuGyroscope = data::ImuGyroscopeDataView;
             using ImuTemperature = data::ImuTemperatureDataView;
+            using LatencyDiag = data::LatencyDiagEventView;
+            using EthercatHostDiag = data::EthercatHostDiagEvent;
         };
 
         virtual void can_receive_callback(const Spec::Can& can, const View::Can& data) {
@@ -80,6 +82,8 @@ public:
         void accelerometer_receive_callback(const View::ImuAccelerometer&) override {}
         void gyroscope_receive_callback(const View::ImuGyroscope&) override {}
         void temperature_receive_callback(const View::ImuTemperature&) override {}
+        void latency_diag_receive_callback(const View::LatencyDiag&) override {}
+        void ethercat_host_diag_callback(const View::EthercatHostDiag&) override {}
     };
 
     explicit RmcsBoardUltra(

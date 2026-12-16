@@ -63,6 +63,7 @@ coroutine::LifoTask<void> Deserializer::process_stream() {
         case FieldId::kGpio: success = co_await process_gpio_field(id); break;
         case FieldId::kImu: success = co_await process_imu_field(id); break;
         case FieldId::kSession: success = co_await process_session_field(id); break;
+        case FieldId::kLatencyDiag: success = co_await process_latency_diag_field(id); break;
         default: break;
         }
         if (!success)
@@ -329,6 +330,34 @@ coroutine::LifoTask<bool> Deserializer::process_session_field(FieldId) {
 
     callback_.session_control_deserialized_callback(data_view);
 
+    co_return true;
+}
+
+coroutine::LifoTask<bool> Deserializer::process_latency_diag_field(FieldId) {
+    data::LatencyDiagEventView data_view{};
+    {
+        const auto* header_bytes = co_await peek_bytes(sizeof(LatencyDiagHeader));
+        if (!header_bytes) [[unlikely]]
+            co_return false;
+        auto header = LatencyDiagHeader::CRef{header_bytes};
+        data_view.kind = header.get<LatencyDiagHeader::Kind>();
+        consume_peeked();
+    }
+    {
+        const auto* payload_bytes = co_await peek_bytes(sizeof(LatencyDiagPayload));
+        if (!payload_bytes) [[unlikely]]
+            co_return false;
+        auto payload = LatencyDiagPayload::CRef{payload_bytes};
+        data_view.bus = payload.get<LatencyDiagPayload::Bus>();
+        data_view.can_id = payload.get<LatencyDiagPayload::CanId>();
+        data_view.board_qus = payload.get<LatencyDiagPayload::BoardQus>();
+        data_view.aux0 = payload.get<LatencyDiagPayload::Aux0>();
+        data_view.aux1 = payload.get<LatencyDiagPayload::Aux1>();
+        data_view.aux2 = payload.get<LatencyDiagPayload::Aux2>();
+        data_view.aux3 = payload.get<LatencyDiagPayload::Aux3>();
+        consume_peeked();
+    }
+    callback_.latency_diag_deserialized_callback(data_view);
     co_return true;
 }
 

@@ -157,4 +157,18 @@ struct ImuTemperaturePayload : utility::Bitfield<6> {
     using TimestampQuarterUs = utility::BitfieldMember<16, 32, uint32_t>;
 };
 
+struct LatencyDiagHeader : utility::Bitfield<1> {
+    using Kind = utility::BitfieldMember<4, 4, data::LatencyDiagKind>;
+};
+
+struct LatencyDiagPayload : utility::Bitfield<23> {
+    using Bus = utility::BitfieldMember<0, 8, uint8_t>;
+    using CanId = utility::BitfieldMember<8, 16, uint16_t>;
+    using BoardQus = utility::BitfieldMember<24, 32, uint32_t>;
+    using Aux0 = utility::BitfieldMember<56, 32, uint32_t>;
+    using Aux1 = utility::BitfieldMember<88, 32, uint32_t>;
+    using Aux2 = utility::BitfieldMember<120, 32, uint32_t>;
+    using Aux3 = utility::BitfieldMember<152, 32, uint32_t>;
+};
+
 } // namespace librmcs::core::protocol

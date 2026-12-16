@@ -16,6 +16,8 @@ class Slave : private core::utility::Immovable {
 public:
     void poll();
     core::protocol::Serializer& serializer() { return serializer_; }
+    bool session_established() const { return session_.established(); }
+    uint32_t active_rx_seq() const { return active_rx_seq_; }
 
     void receive_process_data();
     void transmit_process_data();
@@ -34,6 +36,11 @@ private:
         this};
     uint32_t last_outputs_quarter_us_ = 0;
     uint32_t retired_epoch_ = 0;
+    uint32_t active_rx_seq_ = 0;
+    uint32_t diag_rx_seq_ = 0;
+    uint32_t diag_sm2_rx_qus_ = 0;
+    uint32_t diag_sm2_done_qus_ = 0;
+    bool pending_diag_cycle_ = false;
     bool ready_ = false;
     bool was_operational_ = false;
 };

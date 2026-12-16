@@ -9,6 +9,7 @@
 
 #include "core/src/protocol/constant.hpp"
 #include "librmcs/board/common.hpp"
+#include "librmcs/data/datas.hpp"
 
 namespace librmcs::host::transport {
 
@@ -151,6 +152,9 @@ public:
      *   shared with other threads.
      */
     virtual void receive(std::function<void(std::span<const std::byte>)> callback) = 0;
+
+    virtual void
+        set_ethercat_host_diag_callback(std::function<void(const data::EthercatHostDiagEvent&)>) {}
 
     // A failed link is terminal for transports without an in-place recovery policy.
     virtual bool connected() const noexcept { return true; }

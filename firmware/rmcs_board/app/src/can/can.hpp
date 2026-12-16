@@ -22,6 +22,7 @@
 #include "firmware/rmcs_board/app/src/buzzer/status_buzzer.hpp"
 #include "firmware/rmcs_board/app/src/led/led.hpp"
 #include "firmware/rmcs_board/app/src/peripherals.hpp"
+#include "firmware/rmcs_board/app/src/timer/timer.hpp"
 #include "firmware/rmcs_board/app/src/utility/lazy.hpp"
 
 namespace librmcs::firmware::can {
@@ -87,11 +88,31 @@ public:
         if (!data.can_data.empty())
             std::memcpy(frame.data_8, data.can_data.data(), data.can_data.size());
 
+        const uint32_t tx_qus = timer::Timer::timestamp_quarter_us();
         const hpm_stat_t status = mcan_transmit_via_txfifo_nonblocking(can_base_, &frame, nullptr);
         if (status != status_success) {
             led::led->downlink_buffer_full();
             buzzer::StatusBuzzer::downlink_buffer_full();
         }
+#if defined(LIBRMCS_ENABLE_LATENCY_DIAG) && LIBRMCS_ENABLE_LATENCY_DIAG
+        else if (Peripherals::latency_diag_enabled() && !data.is_extended_can_id) {
+            uint32_t lo = 0;
+            uint32_t hi = 0;
+            pack_can_words(data.can_data, lo, hi);
+            static_cast<void>(Peripherals::uplink_serializer().write_latency_diag({
+                .kind = data::LatencyDiagKind::kCanTx,
+                .bus = bus_index(data_id_),
+                .can_id = static_cast<uint16_t>(data.can_id),
+                .board_qus = tx_qus,
+                .aux0 = Peripherals::active_ecat_rx_seq(),
+                .aux1 = lo,
+                .aux2 = hi,
+                .aux3 = static_cast<uint32_t>(data.can_data.size()),
+            }));
+        }
+#else
+        (void)tx_qus;
+#endif
     }
 
     void handle_uplink(core::protocol::FieldId field_id, core::protocol::Serializer& serializer) {
@@ -101,6 +122,7 @@ public:
             if (status == status_mcan_rxfifo_empty)
                 return;
             core::utility::assert_always(status == status_success);
+            const uint32_t rx_qus = timer::Timer::timestamp_quarter_us();
 
             data::CanDataView data;
             // Classic CAN DLC values 8-15 all carry eight bytes; RTR carries none.
@@ -114,6 +136,25 @@ public:
             core::utility::assert_always(
                 serializer.write_can(field_id, data)
                 != core::protocol::Serializer::SerializeResult::kInvalidArgument);
+#if defined(LIBRMCS_ENABLE_LATENCY_DIAG) && LIBRMCS_ENABLE_LATENCY_DIAG
+            if (Peripherals::latency_diag_enabled() && !data.is_extended_can_id) {
+                uint32_t lo = 0;
+                uint32_t hi = 0;
+                pack_can_words(data.can_data, lo, hi);
+                static_cast<void>(serializer.write_latency_diag({
+                    .kind = data::LatencyDiagKind::kCanRx,
+                    .bus = bus_index(field_id),
+                    .can_id = static_cast<uint16_t>(data.can_id),
+                    .board_qus = rx_qus,
+                    .aux0 = lo,
+                    .aux1 = hi,
+                    .aux2 = static_cast<uint32_t>(data_length),
+                    .aux3 = 0,
+                }));
+            }
+#else
+            (void)rx_qus;
+#endif
         }
     }
 
@@ -138,6 +179,25 @@ public:
     }
 
 private:
+    static uint8_t bus_index(data::DataId id) noexcept {
+        switch (id) {
+        case data::DataId::kCan0: return 0;
+        case data::DataId::kCan1: return 1;
+        case data::DataId::kCan2: return 2;
+        case data::DataId::kCan3: return 3;
+        default: return 0xFF;
+        }
+    }
+
+    static void pack_can_words(std::span<const std::byte> data, uint32_t& lo, uint32_t& hi) noexcept {
+        uint8_t buf[8]{};
+        const size_t n = std::min<size_t>(data.size(), 8);
+        if (n > 0)
+            std::memcpy(buf, data.data(), n);
+        std::memcpy(&lo, buf, 4);
+        std::memcpy(&hi, buf + 4, 4);
+    }
+
     static void init_pins(MCAN_Type* ptr);
 
     const data::DataId data_id_;
