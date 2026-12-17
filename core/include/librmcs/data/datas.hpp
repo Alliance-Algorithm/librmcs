@@ -142,6 +142,7 @@ enum class LatencyDiagKind : uint8_t {
     kEcatCycle = 0,
     kCanTx = 1,
     kCanRx = 2,
+    kCanTxDone = 3,
 };
 
 struct LatencyDiagEventView {

@@ -67,7 +67,8 @@ public:
 
         core::utility::assert_always(
             mcan_init(can_base_, &config, can_source_clock_freq) == status_success);
-        mcan_enable_interrupts(can_base_, MCAN_INT_RXFIFO0_NEW_MSG);
+        mcan_enable_interrupts(
+            can_base_, MCAN_INT_RXFIFO0_NEW_MSG | MCAN_INT_TX_EVT_FIFO_NEW_ENTRY);
         intc_m_enable_irq_with_priority(board_config.irq_num, 1);
     }
 
@@ -82,6 +83,15 @@ public:
         }
         frame.canfd_frame = false;
         frame.rtr = data.is_remote_transmission;
+
+        uint8_t marker = 0;
+#if defined(LIBRMCS_ENABLE_LATENCY_DIAG) && LIBRMCS_ENABLE_LATENCY_DIAG
+        if (Peripherals::latency_diag_enabled() && !data.is_extended_can_id) {
+            marker = tx_marker_++;
+            frame.event_fifo_control = 1;
+            frame.message_marker_l = marker;
+        }
+#endif
 
         core::utility::assert_debug(data.can_data.size() <= 8);
         frame.dlc = data.can_data.size();
@@ -107,10 +117,12 @@ public:
                 .aux0 = Peripherals::active_ecat_rx_seq(),
                 .aux1 = lo,
                 .aux2 = hi,
-                .aux3 = static_cast<uint32_t>(data.can_data.size()),
+                .aux3 = (static_cast<uint32_t>(marker) << 8)
+                      | static_cast<uint32_t>(data.can_data.size()),
             }));
         }
 #else
+        (void)marker;
         (void)tx_qus;
 #endif
     }
@@ -158,6 +170,34 @@ public:
         }
     }
 
+    void handle_tx_evt_fifo() {
+        while (true) {
+            mcan_tx_event_fifo_elem_t tx_evt{};
+            const hpm_stat_t status = mcan_read_tx_evt_fifo(can_base_, &tx_evt);
+            if (status == status_mcan_tx_evt_fifo_empty)
+                return;
+            core::utility::assert_always(status == status_success);
+            const uint32_t tx_done_qus = timer::Timer::timestamp_quarter_us();
+
+#if defined(LIBRMCS_ENABLE_LATENCY_DIAG) && LIBRMCS_ENABLE_LATENCY_DIAG
+            if (Peripherals::latency_diag_enabled() && !tx_evt.extend_id) {
+                static_cast<void>(Peripherals::uplink_serializer().write_latency_diag({
+                    .kind = data::LatencyDiagKind::kCanTxDone,
+                    .bus = bus_index(data_id_),
+                    .can_id = static_cast<uint16_t>(tx_evt.std_id),
+                    .board_qus = tx_done_qus,
+                    .aux0 = static_cast<uint32_t>(tx_evt.message_marker),
+                    .aux1 = static_cast<uint32_t>(tx_evt.tx_timestamp),
+                    .aux2 = static_cast<uint32_t>(tx_evt.event_type),
+                    .aux3 = static_cast<uint32_t>(tx_evt.dlc),
+                }));
+            }
+#else
+            (void)tx_done_qus;
+#endif
+        }
+    }
+
     void irq_handler() {
         const uint32_t flags = mcan_get_interrupt_flags(can_base_);
 
@@ -172,6 +212,12 @@ public:
             handle_uplink(data_id_, serializer);
 
             remaining_flags &= ~MCAN_INT_RXFIFO0_NEW_MSG;
+        }
+
+        if (flags & MCAN_INT_TX_EVT_FIFO_NEW_ENTRY) {
+            mcan_clear_interrupt_flags(can_base_, MCAN_INT_TX_EVT_FIFO_NEW_ENTRY);
+            handle_tx_evt_fifo();
+            remaining_flags &= ~MCAN_INT_TX_EVT_FIFO_NEW_ENTRY;
         }
 
         if (remaining_flags != 0U)
@@ -202,6 +248,7 @@ private:
 
     const data::DataId data_id_;
     MCAN_Type* can_base_;
+    uint8_t tx_marker_{0};
 };
 
 ATTR_PLACE_AT(".ahb_sram")
