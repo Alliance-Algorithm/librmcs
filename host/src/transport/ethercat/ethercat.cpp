@@ -192,28 +192,29 @@ private:
         const std::unique_lock lock{buffer_mutex_, std::try_to_lock};
         if (!lock.owns_lock())
             return;
-        const auto enqueue = [this](Transfer transfer) noexcept {
-            core::utility::assert_always(
-                process_data_.enqueue(transfer.buffer->data().first(transfer.size)));
-            recycle_buffer(std::move(transfer.buffer));
-        };
-        if (!pending_session_.buffer) {
-            pending_.pop_front(enqueue);
+
+        Transfer primary;
+        if (pending_session_.buffer) {
+            primary = std::exchange(pending_session_, {});
+        } else if (!pending_.pop_front(
+                       [&primary](Transfer data) noexcept { primary = std::move(data); })) {
             return;
         }
 
-        // Carry session control with the next data packet when both fit in one PDO.
-        auto session = std::exchange(pending_session_, {});
+        // Coalesce at most one additional compatible transfer per PDO to drain backlog safely.
         if (const auto* next = pending_.peek_front();
-            next && next->size <= session.buffer->data().size() - session.size) {
-            pending_.pop_front([this, &session](Transfer data) noexcept {
-                const auto destination = session.buffer->data().subspan(session.size, data.size);
+            next && next->size <= primary.buffer->data().size() - primary.size) {
+            pending_.pop_front([this, &primary](Transfer data) noexcept {
+                const auto destination = primary.buffer->data().subspan(primary.size, data.size);
                 std::ranges::copy(data.buffer->data().first(data.size), destination.begin());
-                session.size += data.size;
+                primary.size += data.size;
                 recycle_buffer(std::move(data.buffer));
             });
         }
-        enqueue(std::move(session));
+
+        core::utility::assert_always(
+            process_data_.enqueue(primary.buffer->data().first(primary.size)));
+        recycle_buffer(std::move(primary.buffer));
     }
 
     bool process_input(std::span<const std::byte> input) {
@@ -233,7 +234,7 @@ private:
 
     void send_cycles(const std::stop_token& stop_token) {
         const Timer timer;
-        constexpr std::timespec period{.tv_sec = 0, .tv_nsec = 1'000'000};
+        constexpr std::timespec period{.tv_sec = 0, .tv_nsec = 500'000};
         timer.arm({.it_interval = period, .it_value = period});
 
         while (!stop_token.stop_requested() && connected()) {
