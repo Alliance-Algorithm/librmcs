@@ -13,6 +13,7 @@ public:
 
     ImuHeater();
     void poll();
+    void shutdown();
 
 private:
     void set_duty(float duty);

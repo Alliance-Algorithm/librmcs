@@ -61,6 +61,7 @@ App::App() {
 [[noreturn]] void App::run() {
     while (true) {
         if (usb_device_recovery_required()) {
+            Peripherals::shutdown();
             while (true) {}
         }
 

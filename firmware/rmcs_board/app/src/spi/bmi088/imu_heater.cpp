@@ -57,6 +57,8 @@ void ImuHeater::poll() {
     set_duty(control_.update(now, sample));
 }
 
+void ImuHeater::shutdown() { set_duty(0.0F); }
+
 void ImuHeater::set_duty(float duty) {
     const auto on_ticks = static_cast<uint32_t>(duty * static_cast<float>(pwm_period_ticks_));
     if (on_ticks == on_ticks_)

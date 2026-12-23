@@ -17,7 +17,7 @@ public:
     bool check_timeout(uint32_t now, const std::optional<data::ImuTemperatureDataView>& sample) {
         if (state_ == State::kFault)
             return true;
-        if (!sample || now - sample->timestamp_quarter_us >= kSampleTimeoutQuarterUs) {
+        if (!sample || !is_sample_fresh(now, *sample)) {
             if (state_ == State::kWaitingForSample)
                 return false;
             stop_on_fault();
@@ -27,13 +27,15 @@ public:
     }
 
     float update(uint32_t now, const std::optional<data::ImuTemperatureDataView>& sample) {
-        if (check_timeout(now, sample) || !sample)
+        if (check_timeout(now, sample) || !sample || !is_sample_fresh(now, *sample))
             return 0.0F;
 
         const float temperature = decode_celsius(sample->raw_register_value);
-        if (sample->raw_register_value == kFloatingBusValue || temperature < kMinValidCelsius
-            || temperature >= kMaxCelsius)
+        if (sample->raw_register_value == kFloatingBusValue || temperature < kMinValidCelsius)
+            return handle_invalid_sample();
+        if (temperature >= kMaxCelsius)
             return stop_on_fault();
+        consecutive_invalid_samples_ = 0;
 
         const float error = kTargetCelsius - temperature;
         update_stability(now, error);
@@ -63,8 +65,13 @@ private:
     static constexpr float kProportionalGain = 0.25F;
     static constexpr float kIntegralGainPerUpdate = 0.006F;
     static constexpr uint16_t kFloatingBusValue = 0xFFFFU;
+    static constexpr uint8_t kMaxConsecutiveInvalidSamples = 3U;
     static constexpr uint32_t kSampleTimeoutQuarterUs = 250'000U * 4U;
     static constexpr uint32_t kStableDurationQuarterUs = 10'000'000U * 4U;
+
+    static bool is_sample_fresh(uint32_t now, const data::ImuTemperatureDataView& sample) {
+        return now - sample.timestamp_quarter_us < kSampleTimeoutQuarterUs;
+    }
 
     static float decode_celsius(uint16_t raw) {
         // TEMP_MSB and TEMP_LSB contain a left-aligned signed 11-bit value.
@@ -85,6 +92,16 @@ private:
         }
     }
 
+    float handle_invalid_sample() {
+        in_band_since_.reset();
+        integral_ = 0.0F;
+        if (state_ == State::kStable)
+            state_ = State::kWarming;
+        if (++consecutive_invalid_samples_ >= kMaxConsecutiveInvalidSamples)
+            return stop_on_fault();
+        return 0.0F;
+    }
+
     float stop_on_fault() {
         state_ = State::kFault;
         in_band_since_.reset();
@@ -94,6 +111,7 @@ private:
 
     std::optional<uint32_t> in_band_since_;
     float integral_ = 0.0F;
+    uint8_t consecutive_invalid_samples_ = 0;
     State state_ = State::kWaitingForSample;
 };
 

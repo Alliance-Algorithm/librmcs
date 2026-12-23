@@ -68,6 +68,13 @@ void Peripherals::poll() {
 #endif
 }
 
+void Peripherals::shutdown() {
+#ifdef BOARD_ENABLE_IMU_HEATER
+    if (auto* heater = board::imu_heater.try_get())
+        heater->shutdown();
+#endif
+}
+
 bool Peripherals::write_uart(data::DataId id, const data::UartDataView& data) {
     switch (id) {
     case data::DataId::kUart0: board::uart_array[0]->handle_downlink(data); return true;
