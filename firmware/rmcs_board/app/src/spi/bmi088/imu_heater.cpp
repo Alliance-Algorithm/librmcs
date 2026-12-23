@@ -7,7 +7,7 @@
 # include <hpm_clock_drv.h>
 # include <hpm_common.h>
 # include <hpm_gptmr_drv.h>
-# include <hpm_soc.h>
+# include <hpm_gptmr_regs.h>
 
 # include "board_app.hpp"
 # include "core/src/utility/assert.hpp"
@@ -24,18 +24,21 @@ ImuHeater::ImuHeater()
     kImuHeaterPin.configure_as_output();
     kImuHeaterPin.configure_ioc_function();
 
-    // Temperature sampling already clocks GPTMR1 and uses channel 0. Leave it untouched.
+    clock_add_to_group(kImuHeaterTimerClock, 0);
+
+    // Only configure kImuHeaterTimerChannel; other channels may be shared (e.g. temperature probe).
     constexpr uint32_t pwm_frequency_hz = 1'000U;
-    pwm_period_ticks_ = clock_get_frequency(clock_gptmr1) / pwm_frequency_hz;
+    pwm_period_ticks_ = clock_get_frequency(kImuHeaterTimerClock) / pwm_frequency_hz;
     core::utility::assert_always(pwm_period_ticks_ > 1U);
 
+    auto* const timer = reinterpret_cast<GPTMR_Type*>(kImuHeaterTimerBase);
     gptmr_channel_config_t config;
-    gptmr_channel_get_default_config(HPM_GPTMR1, &config);
+    gptmr_channel_get_default_config(timer, &config);
     config.reload = pwm_period_ticks_;
     config.cmp[0] = pwm_period_ticks_;
     config.cmp[1] = pwm_period_ticks_;
     config.cmp_initial_polarity_high = false;
-    const auto result = gptmr_channel_config(HPM_GPTMR1, kImuHeaterTimerChannel, &config, true);
+    const auto result = gptmr_channel_config(timer, kImuHeaterTimerChannel, &config, true);
     core::utility::assert_always(result == status_success);
 }
 
@@ -64,7 +67,8 @@ void ImuHeater::set_duty(float duty) {
         kImuHeaterPin.configure_ioc_function();
     } else {
         // Start low at reload, then go high at CMP0 for the tail of the period.
-        gptmr_update_cmp(HPM_GPTMR1, kImuHeaterTimerChannel, 0, pwm_period_ticks_ - on_ticks);
+        auto* const timer = reinterpret_cast<GPTMR_Type*>(kImuHeaterTimerBase);
+        gptmr_update_cmp(timer, kImuHeaterTimerChannel, 0, pwm_period_ticks_ - on_ticks);
         if (on_ticks_ == 0 || on_ticks_ >= pwm_period_ticks_)
             kImuHeaterPin.configure_ioc_function(kImuHeaterPwmFunction);
     }

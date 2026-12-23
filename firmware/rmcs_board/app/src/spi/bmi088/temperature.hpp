@@ -3,13 +3,20 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
+#ifdef BOARD_ENABLE_IMU_HEATER
+# include <optional>
+#endif
 
 #include <hpm_clock_drv.h>
 #include <hpm_gptmr_drv.h>
 #include <hpm_gptmr_regs.h>
+#include <hpm_interrupt.h>
 #include <hpm_soc.h>
 #include <hpm_soc_irq.h>
+
+#ifdef BOARD_ENABLE_IMU_HEATER
+# include <librmcs/data/datas.hpp>
+#endif
 
 #include "board_app.hpp"
 #include "core/src/protocol/serializer.hpp"
