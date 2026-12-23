@@ -43,13 +43,18 @@ ImuHeater::ImuHeater()
 }
 
 void ImuHeater::poll() {
-    if (timer::Timer::timestamp_quarter_us() - last_update_
-        < ImuHeaterControl::kControlPeriodQuarterUs)
+    // Read the sample before timestamping so an ISR update cannot produce a future timestamp.
+    const auto sample = spi::bmi088::temperature->latest_sample();
+    const uint32_t now = timer::Timer::timestamp_quarter_us();
+    if (control_.check_timeout(now, sample)) {
+        set_duty(0.0F);
+        return;
+    }
+    if (now - last_update_ < ImuHeaterControl::kControlPeriodQuarterUs)
         return;
 
-    const auto sample = spi::bmi088::temperature->latest_sample();
-    last_update_ = timer::Timer::timestamp_quarter_us();
-    set_duty(control_.update(last_update_, sample));
+    last_update_ = now;
+    set_duty(control_.update(now, sample));
 }
 
 void ImuHeater::set_duty(float duty) {

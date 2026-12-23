@@ -14,14 +14,21 @@ public:
 
     static constexpr uint32_t kControlPeriodQuarterUs = 100'000U * 4U;
 
-    float update(uint32_t now, const std::optional<data::ImuTemperatureDataView>& sample) {
+    bool check_timeout(uint32_t now, const std::optional<data::ImuTemperatureDataView>& sample) {
         if (state_ == State::kFault)
-            return 0.0F;
+            return true;
         if (!sample || now - sample->timestamp_quarter_us >= kSampleTimeoutQuarterUs) {
             if (state_ == State::kWaitingForSample)
-                return 0.0F;
-            return stop_on_fault();
+                return false;
+            stop_on_fault();
+            return true;
         }
+        return false;
+    }
+
+    float update(uint32_t now, const std::optional<data::ImuTemperatureDataView>& sample) {
+        if (check_timeout(now, sample) || !sample)
+            return 0.0F;
 
         const float temperature = decode_celsius(sample->raw_register_value);
         if (sample->raw_register_value == kFloatingBusValue || temperature < kMinValidCelsius
