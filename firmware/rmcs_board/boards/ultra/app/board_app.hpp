@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdint>
+
 #include <hpm_clock_drv.h>
 #include <hpm_dmamux_src.h>
 #include <hpm_gpiom_soc_drv.h>
@@ -13,8 +15,6 @@
 #include "firmware/rmcs_board/app/src/gpio/gpio_pin.hpp"
 #include "firmware/rmcs_board/app/src/led/ws2812_pwmv2.hpp"
 #if defined(LIBRMCS_ENABLE_ETHERCAT)
-# include <cstdint>
-
 # include <librmcs/spec/rmcs_board_ultra/ethercat.hpp>
 
 # include "firmware/rmcs_board/app/src/ecat/ethercat_hardware.hpp"
@@ -51,6 +51,14 @@ inline constexpr GpioPin kBmi088AccelChipSelectPin =
 void spi_bmi088_irq_handler();
 void bmi088_gyro_dataready_irq_handler();
 void bmi088_accel_dataready_irq_handler();
+
+#define BOARD_HAS_IMU_HEATER 1
+
+inline constexpr GpioPin kImuHeaterPin = make_gpio_pin<gpiom_soc_gpio0, 'C', 2>();
+inline constexpr uintptr_t kImuHeaterTimerBase = HPM_GPTMR1_BASE;
+inline constexpr clock_name_t kImuHeaterTimerClock = clock_gptmr1;
+inline constexpr uint32_t kImuHeaterPwmFunction = IOC_PC02_FUNC_CTL_GPTMR1_COMP_1;
+inline constexpr uint8_t kImuHeaterTimerChannel = 1;
 
 inline constexpr auto kModeSwitchPin = make_gpio_pin<gpiom_soc_gpio0, 'F', 17, false>();
 #if defined(LIBRMCS_ENABLE_ETHERCAT)

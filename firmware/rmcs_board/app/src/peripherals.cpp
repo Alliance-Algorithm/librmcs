@@ -13,6 +13,7 @@
 #endif
 #include "firmware/rmcs_board/app/src/spi/bmi088/accel.hpp"
 #include "firmware/rmcs_board/app/src/spi/bmi088/gyro.hpp"
+#include "firmware/rmcs_board/app/src/spi/bmi088/imu_heater.hpp"
 #include "firmware/rmcs_board/app/src/spi/bmi088/temperature.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart.hpp"
 #include "firmware/rmcs_board/app/src/uart/uart_ports.hpp"
@@ -36,6 +37,7 @@ void Peripherals::init() {
     spi::bmi088::accelerometer.init();
     spi::bmi088::gyroscope.init();
     spi::bmi088::temperature.init();
+    board::ImuHeater::init();
 
 #ifdef BOARD_RS4850
     board::rs4850.init();
@@ -57,7 +59,10 @@ void Peripherals::poll() {
 #ifdef BOARD_HAS_USER_GPIO
     gpio::gpio->poll_periodic_input_samples();
 #endif
+    board::ImuHeater::poll();
 }
+
+void Peripherals::shutdown() { board::ImuHeater::shutdown(); }
 
 bool Peripherals::write_uart(data::DataId id, const data::UartDataView& data) {
     switch (id) {

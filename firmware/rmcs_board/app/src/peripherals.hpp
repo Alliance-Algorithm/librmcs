@@ -14,6 +14,7 @@ class Peripherals {
 public:
     static void init();
     static void poll();
+    static void shutdown();
     static core::protocol::Serializer& uplink_serializer();
 
     static bool write_can(data::DataId id, const data::CanDataView& data);
