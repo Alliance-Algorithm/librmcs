@@ -10,7 +10,6 @@
 
 namespace librmcs::firmware::board {
 
-#ifdef BOARD_UART_DBUS
 inline constexpr uart::HardwareConfig kDbusConfig = {
     .base = BOARD_UART_DBUS(HPM_UART, _BASE),
     .irq_num = BOARD_UART_DBUS(IRQn_UART, ),
@@ -20,7 +19,6 @@ inline constexpr uart::HardwareConfig kDbusConfig = {
 
 inline constinit uart::Uart::Lazy uart_dbus{
     data::DataId::kUartDbus, kDbusConfig, 100000, parity_even};
-#endif
 
 inline constexpr uart::HardwareConfig kUartConfigs[] = {
     {.base = BOARD_UART0(HPM_UART, _BASE),

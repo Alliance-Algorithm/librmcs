@@ -24,9 +24,7 @@ void Peripherals::init() {
     for (auto& can : can::can_array)
         can.init();
 
-#ifdef BOARD_UART_DBUS
     board::uart_dbus.init();
-#endif
     for (auto& board_uart : board::uart_array)
         board_uart.init();
 
@@ -91,9 +89,7 @@ bool Peripherals::configure_uart(data::DataId id, const data::UartConfigView& da
     };
 
     switch (id) {
-#ifdef BOARD_UART_DBUS
     case data::DataId::kUartDbusConfig: return configure(board::uart_dbus);
-#endif
     case data::DataId::kUart0Config: return configure(board::uart_array[0]);
     case data::DataId::kUart1Config: return configure(board::uart_array[1]);
 #ifdef BOARD_UART2
