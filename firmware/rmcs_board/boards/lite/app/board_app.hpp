@@ -39,11 +39,12 @@ void spi_bmi088_irq_handler();
 void bmi088_gyro_dataready_irq_handler();
 void bmi088_accel_dataready_irq_handler();
 
+#define BOARD_HAS_IMU_HEATER 1
+
 inline constexpr GpioPin kImuHeaterPin = make_gpio_pin<gpiom_soc_gpio0, 'A', 26>();
 inline constexpr uintptr_t kImuHeaterTimerBase = HPM_GPTMR2_BASE;
 inline constexpr clock_name_t kImuHeaterTimerClock = clock_gptmr2;
 inline constexpr uint32_t kImuHeaterPwmFunction = IOC_PA26_FUNC_CTL_GPTMR2_COMP_2;
-inline constexpr bool kImuHeaterPwmOnPioc = false;
 inline constexpr uint8_t kImuHeaterTimerChannel = 2;
 
 constexpr GpioPin kUserButtonPin = make_gpio_pin<gpiom_soc_gpio0, 'A', 7, false>();

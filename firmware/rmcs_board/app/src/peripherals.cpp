@@ -37,7 +37,7 @@ void Peripherals::init() {
     spi::bmi088::accelerometer.init();
     spi::bmi088::gyroscope.init();
     spi::bmi088::temperature.init();
-    board::imu_heater.init();
+    board::ImuHeater::init();
 
 #ifdef BOARD_RS4850
     board::rs4850.init();
@@ -59,13 +59,10 @@ void Peripherals::poll() {
 #ifdef BOARD_HAS_USER_GPIO
     gpio::gpio->poll_periodic_input_samples();
 #endif
-    board::imu_heater->poll();
+    board::ImuHeater::poll();
 }
 
-void Peripherals::shutdown() {
-    if (auto* heater = board::imu_heater.try_get())
-        heater->shutdown();
-}
+void Peripherals::shutdown() { board::ImuHeater::shutdown(); }
 
 bool Peripherals::write_uart(data::DataId id, const data::UartDataView& data) {
     switch (id) {

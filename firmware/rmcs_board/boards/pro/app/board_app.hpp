@@ -3,10 +3,8 @@
 #include <cstdint>
 #include <iterator>
 
-#include <hpm_clock_drv.h>
 #include <hpm_gpiom_soc_drv.h>
 #include <hpm_iomux.h>
-#include <hpm_pmic_iomux.h>
 #include <hpm_soc.h>
 
 #include "core/include/librmcs/spec/rmcs_board_pro/gpio.hpp" // IWYU pragma: export
@@ -41,13 +39,6 @@ void spi_bmi088_irq_handler();
 
 void bmi088_gyro_dataready_irq_handler();
 void bmi088_accel_dataready_irq_handler();
-
-inline constexpr GpioPin kImuHeaterPin = make_gpio_pin<gpiom_soc_gpio0, 'Y', 1>();
-inline constexpr uintptr_t kImuHeaterTimerBase = HPM_PTMR_BASE;
-inline constexpr clock_name_t kImuHeaterTimerClock = clock_ptmr;
-inline constexpr uint32_t kImuHeaterPwmFunction = PIOC_PY01_FUNC_CTL_PTMR_COMP_1;
-inline constexpr bool kImuHeaterPwmOnPioc = true;
-inline constexpr uint8_t kImuHeaterTimerChannel = 1;
 
 constexpr GpioPin kUserButtonPin = make_gpio_pin<gpiom_soc_gpio0, 'Y', 3, false>();
 constexpr GpioPin kUserHsFsSwitchPin = make_gpio_pin<gpiom_soc_gpio0, 'Y', 4, false>();
