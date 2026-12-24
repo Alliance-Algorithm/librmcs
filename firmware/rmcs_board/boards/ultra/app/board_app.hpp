@@ -56,6 +56,7 @@ inline constexpr GpioPin kImuHeaterPin = make_gpio_pin<gpiom_soc_gpio0, 'C', 2>(
 inline constexpr uintptr_t kImuHeaterTimerBase = HPM_GPTMR1_BASE;
 inline constexpr clock_name_t kImuHeaterTimerClock = clock_gptmr1;
 inline constexpr uint32_t kImuHeaterPwmFunction = IOC_PC02_FUNC_CTL_GPTMR1_COMP_1;
+inline constexpr bool kImuHeaterPwmOnPioc = false;
 inline constexpr uint8_t kImuHeaterTimerChannel = 1;
 
 inline constexpr auto kModeSwitchPin = make_gpio_pin<gpiom_soc_gpio0, 'F', 17, false>();

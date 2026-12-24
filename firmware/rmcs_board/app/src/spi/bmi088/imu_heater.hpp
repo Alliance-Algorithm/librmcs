@@ -16,6 +16,8 @@ public:
     void shutdown();
 
 private:
+    static void connect_gpio_output();
+    static void connect_pwm_output();
     void set_duty(float duty);
 
     ImuHeaterControl control_;

@@ -22,7 +22,7 @@ ImuHeater::ImuHeater()
     kImuHeaterPin.configure_controller();
     kImuHeaterPin.set_active(false);
     kImuHeaterPin.configure_as_output();
-    kImuHeaterPin.configure_ioc_function();
+    connect_gpio_output();
 
     clock_add_to_group(kImuHeaterTimerClock, 0);
 
@@ -59,6 +59,19 @@ void ImuHeater::poll() {
 
 void ImuHeater::shutdown() { set_duty(0.0F); }
 
+void ImuHeater::connect_gpio_output() {
+    kImuHeaterPin.configure_ioc_function();
+    if constexpr (kImuHeaterPwmOnPioc)
+        kImuHeaterPin.configure_pioc_function();
+}
+
+void ImuHeater::connect_pwm_output() {
+    if constexpr (kImuHeaterPwmOnPioc)
+        kImuHeaterPin.configure_pioc_function(kImuHeaterPwmFunction);
+    else
+        kImuHeaterPin.configure_ioc_function(kImuHeaterPwmFunction);
+}
+
 void ImuHeater::set_duty(float duty) {
     const auto on_ticks = static_cast<uint32_t>(duty * static_cast<float>(pwm_period_ticks_));
     if (on_ticks == on_ticks_)
@@ -67,17 +80,17 @@ void ImuHeater::set_duty(float duty) {
     if (on_ticks == 0) {
         // Disconnect the compare output immediately instead of waiting for reload.
         kImuHeaterPin.set_active(false);
-        kImuHeaterPin.configure_ioc_function();
+        connect_gpio_output();
     } else if (on_ticks >= pwm_period_ticks_) {
         // Drive continuously active without relying on CMP0 == 0 edge behavior.
         kImuHeaterPin.set_active(true);
-        kImuHeaterPin.configure_ioc_function();
+        connect_gpio_output();
     } else {
         // Start low at reload, then go high at CMP0 for the tail of the period.
         auto* const timer = reinterpret_cast<GPTMR_Type*>(kImuHeaterTimerBase);
         gptmr_update_cmp(timer, kImuHeaterTimerChannel, 0, pwm_period_ticks_ - on_ticks);
         if (on_ticks_ == 0 || on_ticks_ >= pwm_period_ticks_)
-            kImuHeaterPin.configure_ioc_function(kImuHeaterPwmFunction);
+            connect_pwm_output();
     }
     on_ticks_ = on_ticks;
 }
