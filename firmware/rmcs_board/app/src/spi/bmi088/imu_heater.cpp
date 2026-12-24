@@ -1,19 +1,17 @@
-#ifdef BOARD_ENABLE_IMU_HEATER
+#include "firmware/rmcs_board/app/src/spi/bmi088/imu_heater.hpp"
 
-# include "firmware/rmcs_board/app/src/spi/bmi088/imu_heater.hpp"
+#include <cstdint>
 
-# include <cstdint>
+#include <hpm_clock_drv.h>
+#include <hpm_common.h>
+#include <hpm_gptmr_drv.h>
+#include <hpm_gptmr_regs.h>
 
-# include <hpm_clock_drv.h>
-# include <hpm_common.h>
-# include <hpm_gptmr_drv.h>
-# include <hpm_gptmr_regs.h>
-
-# include "board_app.hpp"
-# include "core/src/utility/assert.hpp"
-# include "firmware/rmcs_board/app/src/spi/bmi088/imu_heater_control.hpp"
-# include "firmware/rmcs_board/app/src/spi/bmi088/temperature.hpp"
-# include "firmware/rmcs_board/app/src/timer/timer.hpp"
+#include "board_app.hpp"
+#include "core/src/utility/assert.hpp"
+#include "firmware/rmcs_board/app/src/spi/bmi088/imu_heater_control.hpp"
+#include "firmware/rmcs_board/app/src/spi/bmi088/temperature.hpp"
+#include "firmware/rmcs_board/app/src/timer/timer.hpp"
 
 namespace librmcs::firmware::board {
 
@@ -96,5 +94,3 @@ void ImuHeater::set_duty(float duty) {
 }
 
 } // namespace librmcs::firmware::board
-
-#endif
