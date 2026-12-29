@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -78,16 +79,16 @@ public:
                 data.can_id = (CAN_RI0R_STID & rir) >> CAN_TI0R_STID_Pos;
             }
 
-            size_t can_data_length = (CAN_RDT0R_DLC & rdtr) >> CAN_RDT0R_DLC_Pos;
-            if (data.is_remote_transmission)
-                can_data_length = 0;
+            const size_t dlc = (CAN_RDT0R_DLC & rdtr) >> CAN_RDT0R_DLC_Pos;
+            // Classic CAN DLC values 8-15 all carry eight bytes; RTR carries none.
+            const size_t data_length = data.is_remote_transmission ? 0U : std::min<size_t>(dlc, 8);
 
             alignas(uint32_t) std::array<std::byte, 8> can_data{};
             const uint32_t rdlr = hal_can_instance->sFIFOMailBox[CAN_RX_FIFO0].RDLR;
             const uint32_t rdhr = hal_can_instance->sFIFOMailBox[CAN_RX_FIFO0].RDHR;
             std::memcpy(can_data.data(), &rdlr, sizeof(uint32_t));
             std::memcpy(can_data.data() + 4, &rdhr, sizeof(uint32_t));
-            data.can_data = {can_data.data(), can_data_length};
+            data.can_data = {can_data.data(), data_length};
 
             core::utility::assert_always(
                 serializer.write_can(field_id, data)
